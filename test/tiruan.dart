@@ -27,11 +27,19 @@ class SimpananMemori implements Penyimpanan {
   Future<StatusTv?> bacaStatus() async => status;
   @override
   Future<void> simpanStatus(StatusTv s) async => status = s;
+  Map<int, HasilPerintah> perintah = {};
+
   @override
   Future<void> hapusPemasangan() async {
     token = null;
     status = null;
+    perintah = {};
   }
+
+  @override
+  Future<Map<int, HasilPerintah>> bacaPerintah() async => {...perintah};
+  @override
+  Future<void> simpanPerintah(Map<int, HasilPerintah> p) async => perintah = {...p};
 
   @override
   Future<String> deviceId() async => 'perangkat-uji';
@@ -119,10 +127,11 @@ class ServerTiruan {
 
   late final Gudang gudang = Gudang(Directory.systemTemp.createTempSync('stayloka_uji'));
 
-  Pengendali pengendali(SimpananMemori simpanan) => Pengendali(
+  Pengendali pengendali(SimpananMemori simpanan, {bool Function()? layarAktif}) => Pengendali(
     simpanan: simpanan,
     gudang: gudang,
     model: 'TV Uji',
+    layarAktif: layarAktif ?? () => true,
     buatApi: (s) => ApiTv(
       server: s.server,
       database: s.database,

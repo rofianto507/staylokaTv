@@ -28,6 +28,10 @@ Future<void> main() async {
     simpanan: PenyimpananPerangkat(),
     gudang: Gudang(Directory('$folder/konten')),
     model: model,
+    layarAktif: () {
+      final keadaan = WidgetsBinding.instance.lifecycleState;
+      return keadaan == null || keadaan == AppLifecycleState.resumed;
+    },
   );
   runApp(AplikasiStayloka(pengendali: pengendali));
   await pengendali.mulai();

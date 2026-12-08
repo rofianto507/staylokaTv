@@ -47,6 +47,28 @@ class StatusTv {
   };
 }
 
+/// Perintah dari /detak. [isi] bisa memuat nama tamu: jangan disimpan atau dicatat ke log.
+class Perintah {
+  const Perintah(this.id, this.jenis, this.isi);
+  final int id;
+  final String jenis;
+  final Map<String, dynamic> isi;
+
+  static List<Perintah> daftarDari(Object? j) => [
+    if (j is List)
+      for (final p in j.whereType<Map>())
+        if (p['id'] is int && p['jenis'] is String)
+          Perintah(p['id'] as int, p['jenis'] as String, p['isi'] is Map ? (p['isi'] as Map).cast() : const {}),
+  ]..sort((a, b) => a.id.compareTo(b.id));
+}
+
+/// Hasil perintah yang sudah dijalankan, disimpan supaya tidak dijalankan dua kali.
+class HasilPerintah {
+  const HasilPerintah(this.berhasil, [this.pesan]);
+  final bool berhasil;
+  final String? pesan;
+}
+
 /// Alamat server. Nama database hanya dipakai untuk server di jaringan lokal (uji coba): server di
 /// internet memilih database dari nama domainnya (stayloka.selstudio.id → stayloka).
 class Setelan {

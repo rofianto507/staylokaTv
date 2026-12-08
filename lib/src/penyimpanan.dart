@@ -16,6 +16,10 @@ abstract class Penyimpanan {
   Future<StatusTv?> bacaStatus();
   Future<void> simpanStatus(StatusTv status);
 
+  /// Perintah yang sudah dijalankan, menurut id.
+  Future<Map<int, HasilPerintah>> bacaPerintah();
+  Future<void> simpanPerintah(Map<int, HasilPerintah> perintah);
+
   /// Dipanggil saat TV dilepas, token ditolak, atau server diganti.
   Future<void> hapusPemasangan();
 
@@ -73,6 +77,33 @@ class PenyimpananPerangkat implements Penyimpanan {
   Future<void> hapusPemasangan() async {
     await _aman.delete(key: 'token');
     await _pref.remove('status');
+    await _pref.remove('perintah');
+  }
+
+  @override
+  Future<Map<int, HasilPerintah>> bacaPerintah() async {
+    try {
+      final j = jsonDecode(await _pref.getString('perintah') ?? '{}') as Map;
+      return {
+        for (final e in j.entries)
+          int.parse(e.key as String): HasilPerintah((e.value as List)[0] as bool, (e.value as List)[1] as String?),
+      };
+    } on Object {
+      return {};
+    }
+  }
+
+  @override
+  Future<void> simpanPerintah(Map<int, HasilPerintah> perintah) {
+    // Cukup 100 terakhir: perintah lama sudah ditutup server dan tidak dikirim lagi
+    final id = perintah.keys.toList()..sort();
+    return _pref.setString(
+      'perintah',
+      jsonEncode({
+        for (final i in id.skip(id.length > 100 ? id.length - 100 : 0))
+          '$i': [perintah[i]!.berhasil, perintah[i]!.pesan],
+      }),
+    );
   }
 
   @override

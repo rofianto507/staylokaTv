@@ -51,6 +51,7 @@ class Konfigurasi {
     required this.namaProperti,
     required this.warnaUtama,
     required this.warnaAksen,
+    required this.salamSambutan,
     required this.zonaWaktu,
     required this.wifiNama,
     required this.wifiSandi,
@@ -64,6 +65,9 @@ class Konfigurasi {
   final String namaProperti;
   final String? warnaUtama;
   final String? warnaAksen;
+
+  /// Teks sambutan; `{nama_tamu}` diganti nama tamu.
+  final String salamSambutan;
   final String zonaWaktu;
   final String? wifiNama;
   final String? wifiSandi;
@@ -102,6 +106,12 @@ class Konfigurasi {
     ];
   }
 
+  /// Tanpa isi terbit: gaya Stayloka dengan nama properti saja.
+  factory Konfigurasi.polos(String? kode, String? nama) => Konfigurasi.dariJson({
+    'skema': skemaDikenal,
+    'properti': {'kode': kode ?? '-', 'nama': nama},
+  });
+
   /// FormatException bila bentuknya tidak bisa dipakai (termasuk skema yang lebih baru).
   factory Konfigurasi.dariJson(Map<String, dynamic> j) {
     final skema = j['skema'], properti = j['properti'];
@@ -114,6 +124,7 @@ class Konfigurasi {
       namaProperti: _teks(properti['nama']) ?? '',
       warnaUtama: _teks(b['warna_utama']),
       warnaAksen: _teks(b['warna_aksen']),
+      salamSambutan: _teks(b['salam_sambutan']) ?? 'Selamat datang, {nama_tamu}',
       zonaWaktu: _teks(b['zona_waktu']) ?? 'WIB',
       wifiNama: _teks(b['wifi_nama']),
       wifiSandi: _teks(b['wifi_sandi']),

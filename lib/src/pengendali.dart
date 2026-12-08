@@ -9,23 +9,40 @@ import 'konfigurasi.dart';
 import 'model.dart';
 import 'penyimpanan.dart';
 
-const versiApp = '0.2.0';
+const versiApp = '0.3.0';
 
 enum Layar { memuat, setelan, kode, terpasang, tidakTersedia, galat }
 
 typedef PembuatApi = ApiTv Function(Setelan setelan);
 
-/// Alur TV: setelan → daftar → tunggu dipasang → pantau status dan ambil konfigurasi.
+/// Sambutan yang sedang tampil. Hanya ada di memori: nama tamu tidak ditulis ke penyimpanan TV.
+class Sambutan {
+  const Sambutan(this.namaTamu, this.inapId);
+  final String namaTamu;
+  final Object? inapId;
+}
+
+bool _selaluAktif() => true;
+
+/// Alur TV: setelan → daftar → tunggu dipasang → detak, ambil konfigurasi, jalankan perintah.
 ///
 /// Hanya satu permintaan berjalan pada satu waktu; putaran berikutnya dijadwalkan setelah selesai.
 class Pengendali extends ChangeNotifier {
-  Pengendali({required this.simpanan, required this.gudang, required this.model, PembuatApi? buatApi})
-    : _buatApi = buatApi ?? ((s) => ApiTv(server: s.server, database: s.database));
+  Pengendali({
+    required this.simpanan,
+    required this.gudang,
+    required this.model,
+    PembuatApi? buatApi,
+    this.layarAktif = _selaluAktif,
+  }) : _buatApi = buatApi ?? ((s) => ApiTv(server: s.server, database: s.database));
 
   final Penyimpanan simpanan;
   final Gudang gudang;
   final String model;
   final PembuatApi _buatApi;
+
+  /// False saat TV siaga: sambutan ditunda sampai ada yang bisa melihatnya.
+  final bool Function() layarAktif;
 
   static const jedaMenunggu = Duration(seconds: 5);
   static const jedaTerpasang = Duration(seconds: 60);
@@ -41,6 +58,11 @@ class Pengendali extends ChangeNotifier {
   /// Konfigurasi terbit yang sedang dipakai; null = belum ada, tampilkan layar bawaan.
   Konfigurasi? konfigurasi;
   int versiKonten = 0;
+
+  Sambutan? sambutan;
+
+  /// Naik setiap kali layar tamu harus kembali ke Beranda.
+  int sesi = 0;
 
   /// Benar bila pernah tersimpan: layar setelan boleh ditutup tanpa menyimpan.
   bool sudahDiatur = false;
@@ -91,7 +113,20 @@ class Pengendali extends ChangeNotifier {
     await putaran();
   }
 
+  void tutupSambutan() {
+    if (sambutan == null) return;
+    sambutan = null;
+    _tampil(layar);
+  }
+
+  /// TV dinyalakan lagi dari siaga: jangan tunggu putaran berikutnya.
+  Future<void> bangun() async {
+    if (layar == Layar.setelan || status?.pasang != StatusPasang.terpasang) return;
+    await putaran();
+  }
+
   void bukaSetelan() {
+    sambutan = null;
     _berhenti();
     _tampil(Layar.setelan);
   }
@@ -128,7 +163,18 @@ class Pengendali extends ChangeNotifier {
         _jadwalkan(jedaMenunggu);
         return;
       }
-      final baru = await api.status(token, versiApp: versiApp);
+      // Sebelum terpasang cukup /status; sesudahnya /detak, yang juga membawa perintah
+      var perintah = const <Perintah>[];
+      StatusTv baru;
+      if (status?.pasang == StatusPasang.terpasang) {
+        (status: baru, :perintah) = await api.detak(token, versiApp: versiApp, versiKonten: versiKonten);
+      } else {
+        baru = await api.status(token, versiApp: versiApp);
+        // Baru saja dipasang: kamar mungkin sudah terisi, ambil perintahnya sekarang
+        if (!basi() && baru.pasang == StatusPasang.terpasang) {
+          (status: baru, :perintah) = await api.detak(token, versiApp: versiApp, versiKonten: versiKonten);
+        }
+      }
       if (basi()) return;
       _gagalBeruntun = 0;
       switch (baru.pasang) {
@@ -138,8 +184,12 @@ class Pengendali extends ChangeNotifier {
         case StatusPasang.terpasang:
           await simpanan.simpanStatus(baru);
           _terapkan(baru);
-          final lengkap = await _sinkronKonten(api, token, baru, basi);
-          if (!basi()) _jadwalkan(lengkap ? jedaTerpasang : jedaKontenGagal);
+          final riwayat = await simpanan.bacaPerintah();
+          final muatUlang = perintah.any((c) => c.jenis == 'muat_ulang' && !riwayat.containsKey(c.id));
+          final lengkap = await _sinkronKonten(api, token, baru, basi, paksa: muatUlang);
+          if (basi()) return;
+          final beres = await _jalankan(api, token, baru, perintah, riwayat, lengkap, basi);
+          if (!basi()) _jadwalkan(lengkap && beres ? jedaTerpasang : jedaKontenGagal);
         case StatusPasang.menunggu:
           _terapkan(baru);
           _jadwalkan(jedaMenunggu);
@@ -157,7 +207,7 @@ class Pengendali extends ChangeNotifier {
 
   /// Samakan konten TV dengan versi terbit. Mengembalikan false bila perlu dicoba lagi.
   /// Kegagalan di sini tidak mengganggu layar: konten lama tetap tampil.
-  Future<bool> _sinkronKonten(ApiTv api, String token, StatusTv s, bool Function() basi) async {
+  Future<bool> _sinkronKonten(ApiTv api, String token, StatusTv s, bool Function() basi, {bool paksa = false}) async {
     if (!s.layananAktif) return true;
     if (konfigurasi != null && (konfigurasi!.kodeProperti != s.kodeProperti || s.versiTerbit == 0)) {
       await _lupakanKonten();
@@ -168,8 +218,8 @@ class Pengendali extends ChangeNotifier {
       Map<String, dynamic>? mentah;
       var versi = versiKonten;
       var baru = konfigurasi;
-      if (baru == null || versi != s.versiTerbit) {
-        final data = await api.konfigurasi(token, versi: baru == null ? null : versi);
+      if (baru == null || paksa || versi != s.versiTerbit) {
+        final data = await api.konfigurasi(token, versi: baru == null || paksa ? null : versi);
         if (basi()) return true;
         final isi = data['konfigurasi'];
         if (isi is Map) {
@@ -215,6 +265,72 @@ class Pengendali extends ChangeNotifier {
     }
   }
 
+  /// Jalankan perintah berurutan lalu laporkan. Mengembalikan false bila ada yang perlu dicoba lagi.
+  /// Perintah yang belum dilaporkan dikirim ulang server di detak berikutnya.
+  Future<bool> _jalankan(
+    ApiTv api,
+    String token,
+    StatusTv s,
+    List<Perintah> perintah,
+    Map<int, HasilPerintah> riwayat,
+    bool kontenSegar,
+    bool Function() basi,
+  ) async {
+    var beres = true;
+    for (final c in perintah) {
+      if (basi()) return beres;
+      var hasil = riwayat[c.id];
+      if (hasil == null) {
+        hasil = _eksekusi(c, s, kontenSegar);
+        if (hasil == null) continue; // ditunda
+        riwayat[c.id] = hasil;
+        await simpanan.simpanPerintah(riwayat);
+      }
+      try {
+        await api.laporPerintah(token, c.id, hasil);
+      } on JaringanPutus {
+        beres = false;
+      } on GalatServer {
+        beres = false;
+      }
+    }
+    return beres;
+  }
+
+  /// Null = belum bisa dijalankan sekarang.
+  HasilPerintah? _eksekusi(Perintah c, StatusTv s, bool kontenSegar) {
+    switch (c.jenis) {
+      case 'sambut':
+        final nama = c.isi['nama_tamu'];
+        if (nama is! String || nama.trim().isEmpty) return const HasilPerintah(false, 'Nama tamu kosong.');
+        if (!s.layananAktif || !layarAktif()) return null;
+        sambutan = Sambutan(nama.trim(), c.isi['inap_id']);
+        _tampil(layar);
+        return const HasilPerintah(true);
+
+      case 'hapus_tamu':
+        if (sambutan?.inapId == c.isi['inap_id']) sambutan = null;
+        sesi++;
+        _tampil(layar);
+        // Daftar kanal belum diketahui: belum bisa memastikan ada tidaknya aplikasi lain
+        if (s.layananAktif && konfigurasi == null && s.versiTerbit > 0) return null;
+        // Aplikasi biasa tidak diizinkan Android menghapus data aplikasi lain; jangan mengaku sudah
+        final aplikasi = konfigurasi?.kanal.where((k) => k.sumber == 'aplikasi').map((k) => k.nama).join(', ') ?? '';
+        if (aplikasi.isEmpty) return const HasilPerintah(true);
+        final pesan = 'Akun di aplikasi $aplikasi tidak bisa dihapus otomatis. Keluar akun lewat TV.';
+        return HasilPerintah(false, pesan.length > 500 ? pesan.substring(0, 500) : pesan);
+
+      case 'muat_ulang':
+        if (!s.layananAktif || !kontenSegar) return null;
+        sesi++;
+        _tampil(layar);
+        return const HasilPerintah(true);
+
+      default:
+        return const HasilPerintah(false, 'Perintah tidak dikenal aplikasi ini.');
+    }
+  }
+
   Future<void> _lupakanKonten() async {
     konfigurasi = null;
     versiKonten = 0;
@@ -225,6 +341,7 @@ class Pengendali extends ChangeNotifier {
     await simpanan.hapusPemasangan();
     status = null;
     kode = null;
+    sambutan = null;
     await _lupakanKonten();
   }
 
@@ -253,6 +370,7 @@ class Pengendali extends ChangeNotifier {
       _tampil(Layar.kode);
     } else {
       kode = null;
+      if (!baru.layananAktif) sambutan = null;
       _tampil(baru.layananAktif ? Layar.terpasang : Layar.tidakTersedia);
     }
   }

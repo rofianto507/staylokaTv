@@ -142,7 +142,7 @@ void main() {
     sudahTerpasang();
     await p.mulai();
     expect(p.setelan.database, '');
-    expect(server.permintaan.single.headers.containsKey('X-Odoo-Database'), isFalse);
+    expect(server.permintaan.every((r) => !r.headers.containsKey('X-Odoo-Database')), isTrue);
     // Membuka setelan lalu menyimpan tanpa mengubah apa pun
     await p.simpanSetelan(Setelan.periksa(p.setelan.server, 'stayloka').setelan!);
     expect(simpanan.token, 'tok-1');

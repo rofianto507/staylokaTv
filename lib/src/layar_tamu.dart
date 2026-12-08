@@ -123,45 +123,17 @@ class _LayarTamuState extends State<LayarTamu> {
     if (halaman == _Halaman.detail && indeks < 0) halaman = _Halaman.daftar;
     if (halaman == _Halaman.daftar && kategori.isEmpty) halaman = _Halaman.beranda;
 
-    final jam = '${waktu.hour.toString().padLeft(2, '0')}.${waktu.minute.toString().padLeft(2, '0')}';
-    final tanggal = '${_hari[waktu.weekday - 1]}, ${waktu.day} ${_bulan[waktu.month - 1]}';
+    final jam = _jam(waktu);
+    final tanggal = _tanggal(waktu);
     final beranda = halaman == _Halaman.beranda;
-
-    final latar = gaya.berkas(widget.konfigurasi.gambarLatar);
-    final gelap = Color.lerp(gaya.utama, Colors.black, 0.65)!;
 
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (sudah, _) {
         if (!sudah) _kembali();
       },
-      child: Kanvas(
-        latar: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color.lerp(gaya.utama, Colors.white, 0.10)!, gaya.utama, gelap],
-        ),
-        belakang: latar == null
-            ? null
-            : Stack(
-                fit: StackFit.expand,
-                children: [
-                  Image.file(latar, fit: BoxFit.cover, cacheWidth: 1920, errorBuilder: (_, _, _) => const SizedBox()),
-                  // Lapisan gelap agar teks terbaca di atas foto apa pun
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [
-                          gelap.withValues(alpha: 0.84),
-                          gelap.withValues(alpha: 0.64),
-                          gelap.withValues(alpha: 0.5),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-        jarak: const EdgeInsets.fromLTRB(80, 48, 80, 56),
+      child: _Panggung(
+        gaya: gaya,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -208,6 +180,198 @@ class _LayarTamuState extends State<LayarTamu> {
                   pindah: (i) => setState(() => _konten = aktif.konten[i].id),
                 ),
               },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Latar hotel (foto atau warna) di belakang isi layar.
+class _Panggung extends StatelessWidget {
+  const _Panggung({required this.gaya, required this.child});
+
+  final _Gaya gaya;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final latar = gaya.berkas(gaya.k.gambarLatar);
+    final gelap = Color.lerp(gaya.utama, Colors.black, 0.65)!;
+    return Kanvas(
+      latar: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color.lerp(gaya.utama, Colors.white, 0.10)!, gaya.utama, gelap],
+      ),
+      belakang: latar == null
+          ? null
+          : Stack(
+              fit: StackFit.expand,
+              children: [
+                Image.file(latar, fit: BoxFit.cover, cacheWidth: 1920, errorBuilder: (_, _, _) => const SizedBox()),
+                // Lapisan gelap agar teks terbaca di atas foto apa pun
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        gelap.withValues(alpha: 0.84),
+                        gelap.withValues(alpha: 0.64),
+                        gelap.withValues(alpha: 0.5),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+      jarak: const EdgeInsets.fromLTRB(80, 48, 80, 56),
+      child: child,
+    );
+  }
+}
+
+String _jam(DateTime w) => '${w.hour.toString().padLeft(2, '0')}.${w.minute.toString().padLeft(2, '0')}';
+String _tanggal(DateTime w) => '${_hari[w.weekday - 1]}, ${w.day} ${_bulan[w.month - 1]}';
+
+class _Wifi extends StatelessWidget {
+  const _Wifi(this.gaya);
+
+  final _Gaya gaya;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = gaya.k;
+    if (k.wifiNama == null) return const SizedBox();
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 12),
+      decoration: BoxDecoration(color: _kartu, borderRadius: BorderRadius.circular(40)),
+      child: Text.rich(
+        TextSpan(
+          children: [
+            TextSpan(
+              text: 'Wi-Fi  ',
+              style: TextStyle(color: gaya.aksen, fontWeight: FontWeight.w700),
+            ),
+            TextSpan(text: [k.wifiNama, ?k.wifiSandi].join('  ·  ')),
+          ],
+        ),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(fontSize: 26),
+      ),
+    );
+  }
+}
+
+/// Sambutan sesudah check-in. Pindah sendiri ke Beranda setelah [lama], atau saat OK ditekan.
+class LayarSambutan extends StatefulWidget {
+  const LayarSambutan({
+    super.key,
+    required this.konfigurasi,
+    required this.gudang,
+    required this.nomorKamar,
+    required this.namaTamu,
+    required this.mulai,
+    this.jam = DateTime.now,
+  });
+
+  static const lama = Duration(seconds: 15);
+
+  final Konfigurasi konfigurasi;
+  final Gudang gudang;
+  final String nomorKamar;
+  final String namaTamu;
+  final VoidCallback mulai;
+  final DateTime Function() jam;
+
+  @override
+  State<LayarSambutan> createState() => _LayarSambutanState();
+}
+
+class _LayarSambutanState extends State<LayarSambutan> {
+  late final Timer _pindah;
+
+  @override
+  void initState() {
+    super.initState();
+    _pindah = Timer(LayarSambutan.lama, widget.mulai);
+  }
+
+  @override
+  void dispose() {
+    _pindah.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final gaya = _Gaya(widget.konfigurasi, widget.gudang);
+    final waktu = widget.konfigurasi.waktuSetempat(widget.jam());
+    // Nama tamu di baris sendiri bila salam berbentuk "..., {nama_tamu}"
+    final salam = widget.konfigurasi.salamSambutan
+        .replaceFirst(', {nama_tamu}', ',\n{nama_tamu}')
+        .replaceAll('{nama_tamu}', widget.namaTamu);
+    return PopScope(
+      canPop: false,
+      child: _Panggung(
+        gaya: gaya,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _PitaAtas(
+              gaya: gaya,
+              judul: widget.konfigurasi.namaProperti,
+              jam: _jam(waktu),
+              keterangan: _tanggal(waktu),
+            ),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 30),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'KAMAR ${widget.nomorKamar}',
+                      style: TextStyle(fontSize: 34, letterSpacing: 5, color: gaya.aksen),
+                    ),
+                    const SizedBox(height: 22),
+                    // Salam atau nama yang panjang diperkecil, tidak dipotong
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          salam,
+                          style: const TextStyle(fontSize: 120, fontWeight: FontWeight.w800, height: 1.1),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Row(
+              children: [
+                Sorot(
+                  awal: true,
+                  sudut: 18,
+                  onTap: widget.mulai,
+                  child: Container(
+                    color: gaya.aksen,
+                    padding: const EdgeInsets.symmetric(horizontal: 56, vertical: 20),
+                    child: Text(
+                      'Mulai',
+                      style: TextStyle(fontSize: 34, fontWeight: FontWeight.w700, color: gaya.diAksen),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 30),
+                Expanded(
+                  child: Align(alignment: Alignment.centerLeft, child: _Wifi(gaya)),
+                ),
+              ],
             ),
           ],
         ),
@@ -367,29 +531,7 @@ class _Beranda extends StatelessWidget {
         Row(
           children: [
             Expanded(
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: k.wifiNama == null
-                    ? const SizedBox()
-                    : Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 12),
-                        decoration: BoxDecoration(color: _kartu, borderRadius: BorderRadius.circular(40)),
-                        child: Text.rich(
-                          TextSpan(
-                            children: [
-                              TextSpan(
-                                text: 'Wi-Fi  ',
-                                style: TextStyle(color: gaya.aksen, fontWeight: FontWeight.w700),
-                              ),
-                              TextSpan(text: [k.wifiNama, ?k.wifiSandi].join('  ·  ')),
-                            ],
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 26),
-                        ),
-                      ),
-              ),
+              child: Align(alignment: Alignment.centerLeft, child: _Wifi(gaya)),
             ),
             const SizedBox(width: 30),
             const _Petunjuk([('◀ ▶ ▲ ▼', 'pilih'), ('OK', 'buka')]),

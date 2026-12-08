@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'konfigurasi.dart';
 import 'layar.dart';
 import 'layar_setelan.dart';
 import 'layar_tamu.dart';
@@ -30,16 +31,19 @@ class AplikasiStayloka extends StatefulWidget {
 
 class _AplikasiStaylokaState extends State<AplikasiStayloka> {
   final _tekan = <LogicalKeyboardKey>[];
+  late final AppLifecycleListener _hidup;
 
   @override
   void initState() {
     super.initState();
     HardwareKeyboard.instance.addHandler(_tombol);
+    _hidup = AppLifecycleListener(onResume: widget.pengendali.bangun);
   }
 
   @override
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_tombol);
+    _hidup.dispose();
     super.dispose();
   }
 
@@ -83,7 +87,17 @@ class _AplikasiStaylokaState extends State<AplikasiStayloka> {
         batal: p.sudahDiatur ? p.tutupSetelan : null,
       ),
       Layar.kode => LayarKode(kode: p.kode ?? '', bukaSetelan: p.bukaSetelan),
+      Layar.terpasang when p.sambutan != null => LayarSambutan(
+        key: ValueKey(p.sambutan),
+        konfigurasi: p.konfigurasi ?? Konfigurasi.polos(p.status?.kodeProperti, p.status?.namaProperti),
+        gudang: p.gudang,
+        nomorKamar: p.status?.nomorKamar ?? '',
+        namaTamu: p.sambutan!.namaTamu,
+        mulai: p.tutupSambutan,
+        jam: widget.jam,
+      ),
       Layar.terpasang when p.konfigurasi != null => LayarTamu(
+        key: ValueKey(p.sesi),
         konfigurasi: p.konfigurasi!,
         gudang: p.gudang,
         nomorKamar: p.status?.nomorKamar ?? '',

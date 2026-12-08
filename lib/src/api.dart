@@ -72,6 +72,34 @@ class ApiTv {
     }
   }
 
+  /// Sama dengan [status], ditambah perintah yang belum dilaporkan. Dipakai saat sudah terpasang.
+  Future<({StatusTv status, List<Perintah> perintah})> detak(
+    String token, {
+    required String versiApp,
+    required int versiKonten,
+  }) async {
+    final data = await _kirim(
+      () => _klien.post(
+        _alamat('detak'),
+        headers: {..._kepala(token), 'Content-Type': 'application/json'},
+        body: jsonEncode({'versi_app': versiApp, 'versi_konten': versiKonten}),
+      ),
+    );
+    try {
+      return (status: StatusTv.dariJson(data), perintah: Perintah.daftarDari(data['perintah']));
+    } on FormatException {
+      throw GalatServer('Jawaban server tidak dikenal.');
+    }
+  }
+
+  Future<void> laporPerintah(String token, int id, HasilPerintah hasil) => _kirim(
+    () => _klien.post(
+      _alamat('perintah/$id/selesai'),
+      headers: {..._kepala(token), 'Content-Type': 'application/json'},
+      body: jsonEncode({'berhasil': hasil.berhasil, 'pesan': ?hasil.pesan}),
+    ),
+  );
+
   /// `data` mentah dari /konfigurasi; [versi] adalah versi yang sudah dipegang TV.
   Future<Map<String, dynamic>> konfigurasi(String token, {int? versi}) => _kirim(
     () => _klien.get(_alamat('konfigurasi', versi == null ? null : {'versi': '$versi'}), headers: _kepala(token)),
