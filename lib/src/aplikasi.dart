@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'bahasa.dart';
 import 'konfigurasi.dart';
 import 'layar.dart';
 import 'layar_pin.dart';
@@ -121,7 +122,10 @@ class _AplikasiStaylokaState extends State<AplikasiStayloka> {
         namaProperti: p.status?.namaProperti ?? '',
         nomorKamar: p.status?.nomorKamar ?? '',
       ),
-      Layar.tidakTersedia => LayarTidakTersedia(namaProperti: p.status?.namaProperti),
+      Layar.tidakTersedia => LayarTidakTersedia(
+        namaProperti: p.status?.namaProperti,
+        teks: p.konfigurasi?.teks ?? Teks.indonesia,
+      ),
       Layar.galat => LayarGalat(pesan: p.pesan ?? '', cobaLagi: p.putaran, bukaSetelan: p.bukaSetelan),
     };
   }

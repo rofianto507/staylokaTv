@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
 
+import 'bahasa.dart';
 import 'konfigurasi.dart';
 import 'tema.dart';
 
@@ -76,7 +77,15 @@ Uri alamatSiaran(String nilai) => Uri.parse(nilai.replaceFirst(RegExp('^rtp://',
 
 /// Layar penuh satu kanal IPTV. ▲▼ atau tombol kanal berpindah kanal, OK menampilkan namanya.
 class LayarSiaran extends StatefulWidget {
-  const LayarSiaran({super.key, required this.kanal, required this.awal, required this.berganti});
+  const LayarSiaran({
+    super.key,
+    required this.kanal,
+    required this.awal,
+    required this.berganti,
+    this.teks = Teks.indonesia,
+  });
+
+  final Teks teks;
 
   /// Hanya kanal IPTV.
   final List<Kanal> kanal;
@@ -195,7 +204,7 @@ class _LayarSiaranState extends State<LayarSiaran> {
                     if (!siap)
                       Center(
                         child: _gagal
-                            ? const Text('Siaran tidak bisa diputar.', style: TextStyle(fontSize: 44))
+                            ? Text(widget.teks.gagalDiputar, style: const TextStyle(fontSize: 44))
                             : const SizedBox(
                                 width: 70,
                                 height: 70,

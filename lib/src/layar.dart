@@ -1,3 +1,4 @@
+import 'bahasa.dart';
 import 'package:flutter/material.dart';
 
 import 'logo.dart';
@@ -125,9 +126,10 @@ class LayarTerpasang extends StatelessWidget {
 
 /// Dibaca tamu: pesan netral, tanpa tombol.
 class LayarTidakTersedia extends StatelessWidget {
-  const LayarTidakTersedia({super.key, this.namaProperti});
+  const LayarTidakTersedia({super.key, this.namaProperti, this.teks = Teks.indonesia});
 
   final String? namaProperti;
+  final Teks teks;
 
   @override
   Widget build(BuildContext context) {
@@ -142,9 +144,9 @@ class LayarTidakTersedia extends StatelessWidget {
           Text(namaProperti!, textAlign: TextAlign.center, style: _keterangan),
           const SizedBox(height: 40),
         ],
-        const Text('Layanan TV sedang tidak tersedia', textAlign: TextAlign.center, style: _judul),
+        Text(teks.layananTidakTersedia, textAlign: TextAlign.center, style: _judul),
         const SizedBox(height: 26),
-        const Text('Silakan hubungi resepsionis untuk bantuan.', style: _keterangan),
+        Text(teks.hubungiResepsionis, style: _keterangan),
       ],
     );
   }

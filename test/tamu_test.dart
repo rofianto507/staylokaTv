@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stayloka_tv/src/aplikasi.dart';
+import 'package:stayloka_tv/src/bahasa.dart';
 import 'package:stayloka_tv/src/konfigurasi.dart';
 import 'package:stayloka_tv/src/model.dart';
 import 'package:stayloka_tv/src/pengendali.dart';
@@ -13,7 +14,7 @@ import 'package:stayloka_tv/src/sorot.dart';
 import 'tiruan.dart';
 
 void main() {
-  Future<Pengendali> buka(WidgetTester tester, {Size ukuran = const Size(960, 540)}) async {
+  Future<Pengendali> buka(WidgetTester tester, {Size ukuran = const Size(960, 540), String bahasa = 'id'}) async {
     tester.view.physicalSize = ukuran;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -21,6 +22,7 @@ void main() {
     // Tanpa gambar: berkas sungguhan tidak dimuat di dalam testWidgets
     final konfigurasi = ServerTiruan.contohKonfigurasi();
     (konfigurasi['branding'] as Map)['gambar_latar'] = null;
+    (konfigurasi['branding'] as Map)['bahasa'] = bahasa;
     server.terbit(1, konfigurasi: konfigurasi);
     final simpanan = SimpananMemori()
       ..setelan = Setelan.bawaan
@@ -124,6 +126,27 @@ void main() {
     await tekan(tester, LogicalKeyboardKey.arrowDown);
     expect(garis.controller!.offset, greaterThan(0));
     await tutup(tester, p);
+  });
+
+  testWidgets('bahasa English: teks tamu diterjemahkan, isian admin tetap', (tester) async {
+    final p = await buka(tester, bahasa: 'en');
+    for (final isi in ['TV Channels', 'Hotel Information', 'Room 101  ·  Tuesday, 8 December', '10:05', 'Fasilitas']) {
+      expect(find.text(isi), findsOneWidget, reason: isi);
+    }
+    expect(find.text('4 items'), findsOneWidget);
+    expect(find.text('1 item'), findsOneWidget);
+    expect(find.text('Informasi Hotel'), findsNothing);
+    await tekan(tester, LogicalKeyboardKey.arrowDown);
+    await tekan(tester, LogicalKeyboardKey.select);
+    expect(find.text('to Home'), findsOneWidget);
+    await tutup(tester, p);
+  });
+
+  test('salam bawaan diterjemahkan, salam admin tidak', () {
+    expect(Teks.english.salam(salamBawaan), 'Welcome, {nama_tamu}');
+    expect(Teks.english.salam('Horas, {nama_tamu}'), 'Horas, {nama_tamu}');
+    expect(Teks.indonesia.salam(salamBawaan), salamBawaan);
+    expect(Teks.dari(null), same(Teks.indonesia));
   });
 
   testWidgets('remote: baris kanal bergeser, OK pada kanal tidak berpindah layar', (tester) async {

@@ -1,6 +1,8 @@
 /// Isi `konfigurasi` dari /konfigurasi (skema 1, docs/API_TV.md pada modul Odoo).
 library;
 
+import 'bahasa.dart';
+
 const skemaDikenal = 1;
 
 String? _teks(Object? v) => v is String && v.trim().isNotEmpty ? v : null;
@@ -54,6 +56,7 @@ class Konfigurasi {
     required this.warnaAksen,
     required this.salamSambutan,
     required this.zonaWaktu,
+    required this.teks,
     required this.wifiNama,
     required this.wifiSandi,
     required this.logo,
@@ -73,6 +76,9 @@ class Konfigurasi {
   /// Teks sambutan; `{nama_tamu}` diganti nama tamu.
   final String salamSambutan;
   final String zonaWaktu;
+
+  /// Teks layar tamu menurut bahasa tampilan properti.
+  final Teks teks;
   final String? wifiNama;
   final String? wifiSandi;
   final String? logo;
@@ -136,8 +142,9 @@ class Konfigurasi {
       alamat: _teks(b['alamat']),
       warnaUtama: _teks(b['warna_utama']),
       warnaAksen: _teks(b['warna_aksen']),
-      salamSambutan: _teks(b['salam_sambutan']) ?? 'Selamat datang, {nama_tamu}',
+      salamSambutan: _teks(b['salam_sambutan']) ?? salamBawaan,
       zonaWaktu: _teks(b['zona_waktu']) ?? 'WIB',
+      teks: Teks.dari(b['bahasa']),
       wifiNama: _teks(b['wifi_nama']),
       wifiSandi: _teks(b['wifi_sandi']),
       logo: _sha1(b['logo']),

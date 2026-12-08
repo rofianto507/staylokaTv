@@ -51,11 +51,6 @@ class _Gaya {
   }
 }
 
-const _hari = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
-const _bulan = [
-  'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', //
-  'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
-];
 const _warnaKartu = [
   [Color(0xFF2A9FC9), Color(0xFF0B5F86)],
   [Color(0xFFD9783B), Color(0xFF8A3A14)],
@@ -136,7 +131,7 @@ class _LayarTamuState extends State<LayarTamu> {
       setState(() => _halaman = _Halaman.siaran);
       return;
     }
-    final pesan = await widget.perangkat.buka(kanal);
+    final pesan = await widget.perangkat.buka(kanal, widget.konfigurasi.teks);
     if (pesan == null || !mounted) return;
     setState(() => _pesan = pesan);
     _hapusPesan?.cancel();
@@ -167,14 +162,20 @@ class _LayarTamuState extends State<LayarTamu> {
           onPopInvokedWithResult: (sudah, _) {
             if (!sudah) _kembali();
           },
-          child: LayarSiaran(kanal: iptv, awal: awal, berganti: (k) => _kanal = k.nomor),
+          child: LayarSiaran(
+            kanal: iptv,
+            awal: awal,
+            berganti: (k) => _kanal = k.nomor,
+            teks: widget.konfigurasi.teks,
+          ),
         );
       }
       halaman = _Halaman.beranda;
     }
 
-    final jam = _jam(waktu);
-    final tanggal = _tanggal(waktu);
+    final teks = widget.konfigurasi.teks;
+    final jam = teks.jam(waktu);
+    final tanggal = teks.tanggal(waktu);
     final beranda = halaman == _Halaman.beranda;
 
     return PopScope(
@@ -189,10 +190,10 @@ class _LayarTamuState extends State<LayarTamu> {
           children: [
             _PitaAtas(
               gaya: gaya,
-              judul: beranda ? widget.konfigurasi.namaProperti : 'Informasi Hotel',
+              judul: beranda ? widget.konfigurasi.namaProperti : teks.informasiHotel,
               alamat: beranda ? widget.konfigurasi.alamat : null,
               jam: jam,
-              keterangan: beranda ? 'Kamar ${widget.nomorKamar}  ·  $tanggal' : 'Kamar ${widget.nomorKamar}',
+              keterangan: beranda ? '${teks.kamar(widget.nomorKamar)}  ·  $tanggal' : teks.kamar(widget.nomorKamar),
             ),
             Expanded(
               child: switch (halaman) {
@@ -303,9 +304,6 @@ class _Panggung extends StatelessWidget {
   }
 }
 
-String _jam(DateTime w) => '${w.hour.toString().padLeft(2, '0')}.${w.minute.toString().padLeft(2, '0')}';
-String _tanggal(DateTime w) => '${_hari[w.weekday - 1]}, ${w.day} ${_bulan[w.month - 1]}';
-
 class _Wifi extends StatelessWidget {
   const _Wifi(this.gaya);
 
@@ -383,7 +381,9 @@ class _LayarSambutanState extends State<LayarSambutan> {
     final gaya = _Gaya(widget.konfigurasi, widget.gudang, video: widget.video);
     final waktu = widget.konfigurasi.waktuSetempat(widget.jam());
     // Nama tamu di baris sendiri bila salam berbentuk "..., {nama_tamu}"
-    final salam = widget.konfigurasi.salamSambutan
+    final teks = widget.konfigurasi.teks;
+    final salam = teks
+        .salam(widget.konfigurasi.salamSambutan)
         .replaceFirst(', {nama_tamu}', ',\n{nama_tamu}')
         .replaceAll('{nama_tamu}', widget.namaTamu);
     return PopScope(
@@ -397,8 +397,8 @@ class _LayarSambutanState extends State<LayarSambutan> {
               gaya: gaya,
               judul: widget.konfigurasi.namaProperti,
               alamat: widget.konfigurasi.alamat,
-              jam: _jam(waktu),
-              keterangan: _tanggal(waktu),
+              jam: teks.jam(waktu),
+              keterangan: teks.tanggal(waktu),
             ),
             Expanded(
               child: Padding(
@@ -408,7 +408,7 @@ class _LayarSambutanState extends State<LayarSambutan> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'KAMAR ${widget.nomorKamar}',
+                      teks.kamar(widget.nomorKamar).toUpperCase(),
                       style: const TextStyle(fontSize: 34, letterSpacing: 5, color: _penanda),
                     ),
                     const SizedBox(height: 22),
@@ -437,7 +437,7 @@ class _LayarSambutanState extends State<LayarSambutan> {
                     color: gaya.aksen,
                     padding: const EdgeInsets.symmetric(horizontal: 56, vertical: 20),
                     child: Text(
-                      'Mulai',
+                      teks.mulai,
                       style: TextStyle(fontSize: 34, fontWeight: FontWeight.w700, color: gaya.diAksen),
                     ),
                   ),
@@ -591,7 +591,7 @@ class _Beranda extends StatelessWidget {
         if (k.kanal.isNotEmpty) ...[
           const SizedBox(height: 42),
           _Rel(
-            judul: 'Kanal TV',
+            judul: gaya.k.teks.kanalTv,
             tinggi: 160,
             children: [
               for (final (i, kanal) in k.kanal.indexed)
@@ -606,7 +606,7 @@ class _Beranda extends StatelessWidget {
         if (kategori.isNotEmpty) ...[
           const SizedBox(height: 42),
           _Rel(
-            judul: 'Informasi Hotel',
+            judul: gaya.k.teks.informasiHotel,
             tinggi: 230,
             children: [
               for (final (i, x) in kategori.indexed)
@@ -619,7 +619,7 @@ class _Beranda extends StatelessWidget {
                     foto: gaya.berkas(x.konten.map((c) => c.gambar).nonNulls.firstOrNull),
                     urutan: i,
                     judul: x.nama,
-                    keterangan: '${x.konten.length} informasi',
+                    keterangan: gaya.k.teks.jumlahInformasi(x.konten.length),
                   ),
                 ),
             ],
@@ -636,7 +636,7 @@ class _Beranda extends StatelessWidget {
               child: Align(alignment: Alignment.centerLeft, child: _Wifi(gaya)),
             ),
             const SizedBox(width: 30),
-            const _Petunjuk([('◀ ▶ ▲ ▼', 'pilih'), ('OK', 'buka')]),
+            _Petunjuk([('◀ ▶ ▲ ▼', gaya.k.teks.pilih), ('OK', gaya.k.teks.buka)]),
             const SizedBox(width: 22),
             const Text('Powered by', style: TextStyle(fontSize: 22, color: Warna.redup)),
             const SizedBox(width: 12),
@@ -878,7 +878,11 @@ class _DaftarState extends State<_Daftar> {
           ),
         ),
         const SizedBox(height: 20),
-        const _Petunjuk([('◀ ▶ ▲ ▼', 'pilih'), ('OK', 'baca'), ('Kembali', 'ke Beranda')]),
+        _Petunjuk([
+          ('◀ ▶ ▲ ▼', gaya.k.teks.pilih),
+          ('OK', gaya.k.teks.baca),
+          (gaya.k.teks.kembali, gaya.k.teks.keBeranda),
+        ]),
       ],
     );
   }
@@ -1074,7 +1078,11 @@ class _DetailState extends State<_Detail> {
               ),
             ),
             const SizedBox(height: 20),
-            const _Petunjuk([('◀ ▶', 'sebelum / sesudah'), ('▲ ▼', 'gulir'), ('Kembali', 'ke daftar')]),
+            _Petunjuk([
+              ('◀ ▶', widget.gaya.k.teks.sebelumSesudah),
+              ('▲ ▼', widget.gaya.k.teks.gulir),
+              (widget.gaya.k.teks.kembali, widget.gaya.k.teks.keDaftar),
+            ]),
           ],
         ),
       ),
