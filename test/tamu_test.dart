@@ -1,9 +1,13 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stayloka_tv/src/aplikasi.dart';
+import 'package:stayloka_tv/src/konfigurasi.dart';
 import 'package:stayloka_tv/src/model.dart';
 import 'package:stayloka_tv/src/pengendali.dart';
+import 'package:stayloka_tv/src/slide.dart';
 import 'package:stayloka_tv/src/sorot.dart';
 
 import 'tiruan.dart';
@@ -74,6 +78,40 @@ void main() {
       await tutup(tester, p);
     });
   }
+
+  test('konfigurasi slide: sidik berurutan, ikut diunduh, kosong bila tidak ada', () {
+    final isi = ServerTiruan.contohKonfigurasi();
+    expect(Konfigurasi.dariJson(isi).slideLatar, isEmpty);
+    final kedua = 'a' * 40;
+    (isi['branding'] as Map)['latar_slide'] = [
+      {'sha1': ServerTiruan.sidik},
+      {'sha1': kedua},
+      {'sha1': '../rusak'},
+    ];
+    final k = Konfigurasi.dariJson(isi);
+    expect(k.slideLatar, [ServerTiruan.sidik, kedua]);
+    expect(k.media, containsAll([ServerTiruan.sidik, kedua]));
+  });
+
+  testWidgets('slide latar berganti tiap 8 detik dan kembali ke awal', (tester) async {
+    final berkas = [File('satu.jpg'), File('dua.jpg'), File('tiga.jpg')];
+    await tester.pumpWidget(MaterialApp(home: SlideLatar(berkas)));
+    Finder gambar(String nama) => find.byKey(ValueKey(nama));
+    expect(gambar('satu.jpg'), findsOneWidget);
+    expect(gambar('dua.jpg'), findsNothing);
+    await tester.pump(lamaSlide);
+    await tester.pump(lamaPudar ~/ 2);
+    expect(gambar('satu.jpg'), findsOneWidget, reason: 'masih di bawah selama memudar');
+    expect(gambar('dua.jpg'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(gambar('satu.jpg'), findsNothing);
+    for (final nama in ['tiga.jpg', 'satu.jpg']) {
+      await tester.pump(lamaSlide);
+      await tester.pumpAndSettle();
+      expect(gambar(nama), findsOneWidget);
+    }
+    await tester.pumpWidget(const SizedBox());
+  });
 
   testWidgets('remote: baris kanal bergeser, OK pada kanal tidak berpindah layar', (tester) async {
     final p = await buka(tester);

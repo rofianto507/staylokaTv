@@ -58,6 +58,7 @@ class Konfigurasi {
     required this.wifiSandi,
     required this.logo,
     required this.gambarLatar,
+    required this.slideLatar,
     required this.videoLatar,
     required this.kanal,
     required this.kategori,
@@ -77,6 +78,9 @@ class Konfigurasi {
   final String? logo;
   final String? gambarLatar;
 
+  /// Berisi dua gambar atau lebih bila latar berupa slide (termasuk [gambarLatar]); selain itu kosong.
+  final List<String> slideLatar;
+
   /// Null bila latar memakai gambar. [gambarLatar] tetap ada sebagai cadangan.
   final String? videoLatar;
   final List<Kanal> kanal;
@@ -86,6 +90,7 @@ class Konfigurasi {
   Set<String> get media => {
     ?logo,
     ?gambarLatar,
+    ...slideLatar,
     for (final k in kanal) ?k.logo,
     for (final k in kategori)
       for (final c in k.konten) ?c.gambar,
@@ -137,6 +142,7 @@ class Konfigurasi {
       wifiSandi: _teks(b['wifi_sandi']),
       logo: _sha1(b['logo']),
       gambarLatar: _sha1(b['gambar_latar']),
+      slideLatar: [for (final m in _daftar(b['latar_slide'])) ?_sha1(m)],
       videoLatar: b['latar_jenis'] == 'video' ? _sha1(b['latar_video']) : null,
       kanal: [
         for (final k in _daftar(j['kanal']))

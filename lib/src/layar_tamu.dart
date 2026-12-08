@@ -12,6 +12,7 @@ import 'gudang.dart';
 import 'konfigurasi.dart';
 import 'logo.dart';
 import 'perangkat.dart';
+import 'slide.dart';
 import 'sorot.dart';
 import 'tema.dart';
 import 'video.dart';
@@ -253,6 +254,7 @@ class _Panggung extends StatelessWidget {
   Widget build(BuildContext context) {
     final latar = gaya.berkas(gaya.k.gambarLatar);
     final video = gaya.video ? gaya.berkas(gaya.k.videoLatar) : null;
+    final slide = [for (final sidik in gaya.k.slideLatar) ?gaya.berkas(sidik)];
     // Warna utama yang terang digelapkan lebih jauh
     final gelap = Color.lerp(gaya.utama, Colors.black, 0.65 + 0.2 * gaya.utama.computeLuminance())!;
     return Kanvas(
@@ -266,7 +268,9 @@ class _Panggung extends StatelessWidget {
           : Stack(
               fit: StackFit.expand,
               children: [
-                if (latar != null)
+                if (slide.length > 1)
+                  SlideLatar(slide, key: ValueKey(slide.map((f) => f.path).join('|')))
+                else if (latar != null)
                   Image.file(latar, fit: BoxFit.cover, cacheWidth: 1920, errorBuilder: (_, _, _) => const SizedBox()),
                 if (video != null) VideoLatar(video, key: ValueKey(video.path)),
                 // Lapisan gelap agar teks terbaca di atas foto apa pun
