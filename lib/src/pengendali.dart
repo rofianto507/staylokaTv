@@ -9,9 +9,9 @@ import 'konfigurasi.dart';
 import 'model.dart';
 import 'penyimpanan.dart';
 
-const versiApp = '0.3.0';
+const versiApp = '0.4.0';
 
-enum Layar { memuat, setelan, kode, terpasang, tidakTersedia, galat }
+enum Layar { memuat, pin, setelan, kode, terpasang, tidakTersedia, galat }
 
 typedef PembuatApi = ApiTv Function(Setelan setelan);
 
@@ -48,6 +48,8 @@ class Pengendali extends ChangeNotifier {
   static const jedaTerpasang = Duration(seconds: 60);
   static const jedaKontenGagal = Duration(seconds: 15);
   static const jedaTerlaluSering = Duration(minutes: 5);
+  static const pinSalahMaks = 5;
+  static const lamaTerkunci = Duration(minutes: 1);
 
   Layar layar = Layar.memuat;
   Setelan setelan = Setelan.bawaan;
@@ -60,6 +62,13 @@ class Pengendali extends ChangeNotifier {
   int versiKonten = 0;
 
   Sambutan? sambutan;
+
+  bool videoAktif = true;
+
+  /// Terlalu banyak PIN salah.
+  bool pinTerkunci = false;
+  int _pinSalah = 0;
+  Timer? _kunciPin;
 
   /// Naik setiap kali layar tamu harus kembali ke Beranda.
   int sesi = 0;
@@ -84,6 +93,7 @@ class Pengendali extends ChangeNotifier {
     }
     setelan = tersimpan.rapikan();
     sudahDiatur = true;
+    videoAktif = await simpanan.bacaVideoAktif();
     // Tampilkan keadaan terakhir lebih dulu, supaya TV tetap berguna tanpa jaringan
     final terakhir = await simpanan.bacaStatus();
     if (terakhir != null && await simpanan.bacaToken() != null) {
@@ -125,8 +135,49 @@ class Pengendali extends ChangeNotifier {
     await putaran();
   }
 
+  /// TV yang sudah dipasang meminta PIN dulu, supaya tamu tidak bisa mengganti server.
   void bukaSetelan() {
     sambutan = null;
+    if (status?.pasang == StatusPasang.terpasang && status?.pinSetelan != null) {
+      _tampil(Layar.pin); // putaran tetap berjalan
+      return;
+    }
+    _masukSetelan();
+  }
+
+  bool periksaPin(String pin) {
+    if (pinTerkunci) return false;
+    if (pin == status?.pinSetelan) {
+      _pinSalah = 0;
+      _masukSetelan();
+      return true;
+    }
+    if (++_pinSalah >= pinSalahMaks) {
+      _pinSalah = 0;
+      pinTerkunci = true;
+      _kunciPin = Timer(lamaTerkunci, () {
+        pinTerkunci = false;
+        _tampil(layar);
+      });
+      _tampil(layar);
+    }
+    return false;
+  }
+
+  void tutupPin() {
+    final terakhir = status;
+    if (layar != Layar.pin || terakhir == null) return;
+    layar = Layar.memuat;
+    _terapkan(terakhir);
+  }
+
+  Future<void> ubahVideo(bool aktif) async {
+    videoAktif = aktif;
+    _tampil(layar);
+    await simpanan.simpanVideoAktif(aktif);
+  }
+
+  void _masukSetelan() {
     _berhenti();
     _tampil(Layar.setelan);
   }
@@ -253,9 +304,25 @@ class Pengendali extends ChangeNotifier {
         await gudang.simpanKonfigurasi(versi, mentah);
         konfigurasi = baru;
         versiKonten = versi;
-        await gudang.buangMediaSelain(baru.media);
+        await gudang.buangMediaSelain({...baru.media, ?baru.videoLatar});
       }
       if (mentah != null || bertambah) _tampil(layar);
+
+      // Video diunduh sesudah konten tampil; selama itu gambar latar yang dipakai
+      final video = baru.videoLatar;
+      if (video != null && videoAktif && !await gudang.berkas(video).exists()) {
+        try {
+          final isi = await api.media(token, video, batas: const Duration(minutes: 5));
+          if (basi()) return true;
+          if (await gudang.simpanMedia(video, isi)) {
+            _tampil(layar);
+          } else {
+            lengkap = false;
+          }
+        } on GalatServer {
+          lengkap = false;
+        }
+      }
       return lengkap;
     } on TokenTidakSah {
       rethrow;
@@ -365,6 +432,11 @@ class Pengendali extends ChangeNotifier {
   void _terapkan(StatusTv baru) {
     status = baru;
     pesan = null;
+    // Layar PIN tidak ditimpa putaran berikutnya
+    if (layar == Layar.pin && baru.pasang == StatusPasang.terpasang) {
+      _tampil(Layar.pin);
+      return;
+    }
     if (baru.pasang == StatusPasang.menunggu) {
       kode = baru.kodePasangan;
       _tampil(Layar.kode);
@@ -396,6 +468,7 @@ class Pengendali extends ChangeNotifier {
   @override
   void dispose() {
     _dibuang = true;
+    _kunciPin?.cancel();
     _berhenti();
     _api?.tutup();
     super.dispose();

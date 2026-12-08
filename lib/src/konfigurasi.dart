@@ -57,6 +57,7 @@ class Konfigurasi {
     required this.wifiSandi,
     required this.logo,
     required this.gambarLatar,
+    required this.videoLatar,
     required this.kanal,
     required this.kategori,
   });
@@ -73,10 +74,13 @@ class Konfigurasi {
   final String? wifiSandi;
   final String? logo;
   final String? gambarLatar;
+
+  /// Null bila latar memakai gambar. [gambarLatar] tetap ada sebagai cadangan.
+  final String? videoLatar;
   final List<Kanal> kanal;
   final List<Kategori> kategori;
 
-  /// Semua berkas yang perlu diunduh. Video latar belum diputar, jadi tidak diunduh.
+  /// Gambar yang diunduh sebelum konten ditampilkan. Video latar menyusul karena besar.
   Set<String> get media => {
     ?logo,
     ?gambarLatar,
@@ -130,6 +134,7 @@ class Konfigurasi {
       wifiSandi: _teks(b['wifi_sandi']),
       logo: _sha1(b['logo']),
       gambarLatar: _sha1(b['gambar_latar']),
+      videoLatar: b['latar_jenis'] == 'video' ? _sha1(b['latar_video']) : null,
       kanal: [
         for (final k in _daftar(j['kanal']))
           Kanal(

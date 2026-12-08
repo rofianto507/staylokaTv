@@ -10,6 +10,7 @@ class StatusTv {
     this.nomorKamar,
     this.layanan,
     this.versiTerbit = 0,
+    this.pinSetelan,
   });
 
   final StatusPasang pasang;
@@ -19,6 +20,9 @@ class StatusTv {
   final String? nomorKamar;
   final String? layanan;
   final int versiTerbit;
+
+  /// Diminta sebelum setelan dibuka; diatur owner di CMS.
+  final String? pinSetelan;
 
   bool get layananAktif => layanan == 'aktif';
 
@@ -34,6 +38,9 @@ class StatusTv {
       nomorKamar: kamar is Map ? kamar['nomor']?.toString() : null,
       layanan: j['layanan'] as String?,
       versiTerbit: j['versi_terbit'] is int ? j['versi_terbit'] as int : 0,
+      pinSetelan: j['pin_setelan'] is String && (j['pin_setelan'] as String).isNotEmpty
+          ? j['pin_setelan'] as String
+          : null,
     );
   }
 
@@ -44,6 +51,7 @@ class StatusTv {
     'kamar': {'nomor': nomorKamar},
     'layanan': layanan,
     'versi_terbit': versiTerbit,
+    'pin_setelan': pinSetelan,
   };
 }
 

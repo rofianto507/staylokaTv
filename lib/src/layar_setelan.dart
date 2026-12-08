@@ -6,10 +6,19 @@ import 'model.dart';
 import 'tema.dart';
 
 class LayarSetelan extends StatefulWidget {
-  const LayarSetelan({super.key, required this.awal, required this.simpan, this.batal});
+  const LayarSetelan({
+    super.key,
+    required this.awal,
+    required this.simpan,
+    this.batal,
+    this.video = true,
+    this.ubahVideo,
+  });
 
   final Setelan awal;
   final ValueChanged<Setelan> simpan;
+  final bool video;
+  final ValueChanged<bool>? ubahVideo;
 
   /// Null saat pertama kali diatur: tidak ada yang bisa dibatalkan.
   final VoidCallback? batal;
@@ -91,6 +100,14 @@ class _LayarSetelanState extends State<LayarSetelan> {
                             ],
                           ],
                         ),
+                        if (widget.ubahVideo != null) ...[
+                          const SizedBox(height: 28),
+                          // Matikan pada TV yang lemah; gambar latar yang dipakai
+                          TombolTv(
+                            label: 'Video latar: ${widget.video ? 'Nyala' : 'Mati'}',
+                            onPressed: () => widget.ubahVideo!(!widget.video),
+                          ),
+                        ],
                       ],
                     ),
                   ),

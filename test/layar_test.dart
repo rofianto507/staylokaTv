@@ -105,8 +105,7 @@ void main() {
     expect(find.text('192.168.1.10'), findsOneWidget);
     expect(find.text('Nama database'), findsOneWidget, reason: 'server lokal');
 
-    await tekan(tester, LogicalKeyboardKey.arrowDown); // database
-    await tekan(tester, LogicalKeyboardKey.arrowDown); // Simpan
+    await tekan(tester, LogicalKeyboardKey.arrowDown); // kembali ke Simpan, tempat asal
     await tester.runAsync(() async {
       await tester.sendKeyEvent(LogicalKeyboardKey.select);
       await Future<void>.delayed(const Duration(milliseconds: 100));

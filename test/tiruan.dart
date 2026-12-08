@@ -28,6 +28,12 @@ class SimpananMemori implements Penyimpanan {
   @override
   Future<void> simpanStatus(StatusTv s) async => status = s;
   Map<int, HasilPerintah> perintah = {};
+  bool video = true;
+
+  @override
+  Future<bool> bacaVideoAktif() async => video;
+  @override
+  Future<void> simpanVideoAktif(bool aktif) async => video = aktif;
 
   @override
   Future<void> hapusPemasangan() async {

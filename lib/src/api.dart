@@ -106,10 +106,10 @@ class ApiTv {
   );
 
   /// Isi berkas media. Alamatnya disusun sendiri dari [sha1], supaya token tidak terkirim ke tempat lain.
-  Future<List<int>> media(String token, String sha1) async {
+  Future<List<int>> media(String token, String sha1, {Duration batas = const Duration(seconds: 60)}) async {
     final http.Response jawaban;
     try {
-      jawaban = await _klien.get(_alamat('media/$sha1'), headers: _kepala(token)).timeout(const Duration(seconds: 60));
+      jawaban = await _klien.get(_alamat('media/$sha1'), headers: _kepala(token)).timeout(batas);
     } on Exception {
       throw JaringanPutus();
     }

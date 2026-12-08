@@ -3,9 +3,11 @@ import 'package:flutter/services.dart';
 
 import 'konfigurasi.dart';
 import 'layar.dart';
+import 'layar_pin.dart';
 import 'layar_setelan.dart';
 import 'layar_tamu.dart';
 import 'pengendali.dart';
+import 'perangkat.dart';
 import 'tema.dart';
 
 /// Urutan tombol remote untuk membuka setelan dari layar mana saja (juga tombol Menu).
@@ -20,10 +22,16 @@ const urutanSetelan = [
 ];
 
 class AplikasiStayloka extends StatefulWidget {
-  const AplikasiStayloka({super.key, required this.pengendali, this.jam = DateTime.now});
+  const AplikasiStayloka({
+    super.key,
+    required this.pengendali,
+    this.jam = DateTime.now,
+    this.perangkat = const Perangkat(),
+  });
 
   final Pengendali pengendali;
   final DateTime Function() jam;
+  final Perangkat perangkat;
 
   @override
   State<AplikasiStayloka> createState() => _AplikasiStaylokaState();
@@ -48,7 +56,7 @@ class _AplikasiStaylokaState extends State<AplikasiStayloka> {
   }
 
   bool _tombol(KeyEvent e) {
-    if (e is! KeyDownEvent || widget.pengendali.layar == Layar.setelan) return false;
+    if (e is! KeyDownEvent || const [Layar.setelan, Layar.pin].contains(widget.pengendali.layar)) return false;
     _tekan.add(e.logicalKey);
     if (_tekan.length > urutanSetelan.length) _tekan.removeAt(0);
     final cocok =
@@ -81,9 +89,12 @@ class _AplikasiStaylokaState extends State<AplikasiStayloka> {
     final p = widget.pengendali;
     return switch (p.layar) {
       Layar.memuat => const LayarMemuat(),
+      Layar.pin => LayarPin(periksa: p.periksaPin, batal: p.tutupPin, terkunci: p.pinTerkunci),
       Layar.setelan => LayarSetelan(
         awal: p.setelan,
         simpan: p.simpanSetelan,
+        video: p.videoAktif,
+        ubahVideo: p.ubahVideo,
         batal: p.sudahDiatur ? p.tutupSetelan : null,
       ),
       Layar.kode => LayarKode(kode: p.kode ?? '', bukaSetelan: p.bukaSetelan),
@@ -94,10 +105,13 @@ class _AplikasiStaylokaState extends State<AplikasiStayloka> {
         nomorKamar: p.status?.nomorKamar ?? '',
         namaTamu: p.sambutan!.namaTamu,
         mulai: p.tutupSambutan,
+        video: p.videoAktif,
         jam: widget.jam,
       ),
       Layar.terpasang when p.konfigurasi != null => LayarTamu(
         key: ValueKey(p.sesi),
+        video: p.videoAktif,
+        perangkat: widget.perangkat,
         konfigurasi: p.konfigurasi!,
         gudang: p.gudang,
         nomorKamar: p.status?.nomorKamar ?? '',

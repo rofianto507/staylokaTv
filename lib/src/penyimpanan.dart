@@ -16,6 +16,10 @@ abstract class Penyimpanan {
   Future<StatusTv?> bacaStatus();
   Future<void> simpanStatus(StatusTv status);
 
+  /// Video latar bisa dimatikan pada TV yang lemah.
+  Future<bool> bacaVideoAktif();
+  Future<void> simpanVideoAktif(bool aktif);
+
   /// Perintah yang sudah dijalankan, menurut id.
   Future<Map<int, HasilPerintah>> bacaPerintah();
   Future<void> simpanPerintah(Map<int, HasilPerintah> perintah);
@@ -79,6 +83,12 @@ class PenyimpananPerangkat implements Penyimpanan {
     await _pref.remove('status');
     await _pref.remove('perintah');
   }
+
+  @override
+  Future<bool> bacaVideoAktif() async => await _pref.getBool('video') ?? true;
+
+  @override
+  Future<void> simpanVideoAktif(bool aktif) => _pref.setBool('video', aktif);
 
   @override
   Future<Map<int, HasilPerintah>> bacaPerintah() async {

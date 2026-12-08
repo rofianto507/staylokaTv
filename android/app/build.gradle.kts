@@ -42,3 +42,8 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // Siaran rtmp://; versinya mengikuti pustaka pemutar di video_player_android
+    implementation("androidx.media3:media3-datasource-rtmp:1.9.2")
+}

@@ -3,6 +3,7 @@ library;
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -10,19 +11,22 @@ import 'package:flutter/services.dart';
 import 'gudang.dart';
 import 'konfigurasi.dart';
 import 'logo.dart';
+import 'perangkat.dart';
 import 'sorot.dart';
 import 'tema.dart';
+import 'video.dart';
 
-enum _Halaman { beranda, daftar, detail }
+enum _Halaman { beranda, daftar, detail, siaran }
 
 /// Warna dan gambar milik properti.
 class _Gaya {
-  _Gaya(this.k, this.gudang)
+  _Gaya(this.k, this.gudang, {this.video = true})
     : utama = _warna(k.warnaUtama) ?? Warna.malam,
       aksen = _warna(k.warnaAksen) ?? Warna.sambut;
 
   final Konfigurasi k;
   final Gudang gudang;
+  final bool video;
   final Color utama;
   final Color aksen;
 
@@ -73,12 +77,16 @@ class LayarTamu extends StatefulWidget {
     required this.gudang,
     required this.nomorKamar,
     this.jam = DateTime.now,
+    this.video = true,
+    this.perangkat = const Perangkat(),
   });
 
   final Konfigurasi konfigurasi;
   final Gudang gudang;
   final String nomorKamar;
   final DateTime Function() jam;
+  final bool video;
+  final Perangkat perangkat;
 
   @override
   State<LayarTamu> createState() => _LayarTamuState();
@@ -89,6 +97,9 @@ class _LayarTamuState extends State<LayarTamu> {
   _Halaman _halaman = _Halaman.beranda;
   int? _kategori; // terakhir dibuka, supaya fokus kembali ke tempatnya
   int? _konten;
+  int? _kanal; // nomor kanal terakhir dibuka
+  String? _pesan;
+  Timer? _hapusPesan;
 
   @override
   void initState() {
@@ -100,6 +111,7 @@ class _LayarTamuState extends State<LayarTamu> {
   @override
   void dispose() {
     _detik.cancel();
+    _hapusPesan?.cancel();
     super.dispose();
   }
 
@@ -109,9 +121,26 @@ class _LayarTamuState extends State<LayarTamu> {
     setState(() => _halaman = _halaman == _Halaman.detail ? _Halaman.daftar : _Halaman.beranda);
   }
 
+  Future<void> _bukaKanal(Kanal kanal) async {
+    setState(() {
+      _kanal = kanal.nomor;
+      _kategori = null;
+      _pesan = null;
+    });
+    if (kanal.sumber == 'iptv') {
+      setState(() => _halaman = _Halaman.siaran);
+      return;
+    }
+    final pesan = await widget.perangkat.buka(kanal);
+    if (pesan == null || !mounted) return;
+    setState(() => _pesan = pesan);
+    _hapusPesan?.cancel();
+    _hapusPesan = Timer(const Duration(seconds: 5), () => setState(() => _pesan = null));
+  }
+
   @override
   Widget build(BuildContext context) {
-    final gaya = _Gaya(widget.konfigurasi, widget.gudang);
+    final gaya = _Gaya(widget.konfigurasi, widget.gudang, video: widget.video);
     final sekarang = widget.jam();
     final kategori = widget.konfigurasi.kategoriTayang(sekarang);
     final waktu = widget.konfigurasi.waktuSetempat(sekarang);
@@ -122,6 +151,22 @@ class _LayarTamuState extends State<LayarTamu> {
     var halaman = _halaman;
     if (halaman == _Halaman.detail && indeks < 0) halaman = _Halaman.daftar;
     if (halaman == _Halaman.daftar && kategori.isEmpty) halaman = _Halaman.beranda;
+
+    // Siaran memenuhi layar, tanpa latar hotel (dan videonya)
+    if (halaman == _Halaman.siaran) {
+      final iptv = [...widget.konfigurasi.kanal.where((k) => k.sumber == 'iptv')];
+      final awal = iptv.indexWhere((k) => k.nomor == _kanal);
+      if (awal >= 0) {
+        return PopScope(
+          canPop: false,
+          onPopInvokedWithResult: (sudah, _) {
+            if (!sudah) _kembali();
+          },
+          child: LayarSiaran(kanal: iptv, awal: awal, berganti: (k) => _kanal = k.nomor),
+        );
+      }
+      halaman = _Halaman.beranda;
+    }
 
     final jam = _jam(waktu);
     final tanggal = _tanggal(waktu);
@@ -150,6 +195,9 @@ class _LayarTamuState extends State<LayarTamu> {
                   gaya: gaya,
                   kategori: kategori,
                   fokusKategori: _kategori,
+                  fokusKanal: _kanal,
+                  bukaKanal: _bukaKanal,
+                  pesan: _pesan,
                   buka: (k) => setState(() {
                     _kategori = k.id;
                     _konten = null;
@@ -172,6 +220,7 @@ class _LayarTamuState extends State<LayarTamu> {
                     _halaman = _Halaman.detail;
                   }),
                 ),
+                _Halaman.siaran => const SizedBox(), // ditangani di atas
                 _Halaman.detail => _Detail(
                   key: ValueKey('detail $_konten'),
                   gaya: gaya,
@@ -198,6 +247,7 @@ class _Panggung extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final latar = gaya.berkas(gaya.k.gambarLatar);
+    final video = gaya.video ? gaya.berkas(gaya.k.videoLatar) : null;
     final gelap = Color.lerp(gaya.utama, Colors.black, 0.65)!;
     return Kanvas(
       latar: LinearGradient(
@@ -205,12 +255,14 @@ class _Panggung extends StatelessWidget {
         end: Alignment.bottomRight,
         colors: [Color.lerp(gaya.utama, Colors.white, 0.10)!, gaya.utama, gelap],
       ),
-      belakang: latar == null
+      belakang: latar == null && video == null
           ? null
           : Stack(
               fit: StackFit.expand,
               children: [
-                Image.file(latar, fit: BoxFit.cover, cacheWidth: 1920, errorBuilder: (_, _, _) => const SizedBox()),
+                if (latar != null)
+                  Image.file(latar, fit: BoxFit.cover, cacheWidth: 1920, errorBuilder: (_, _, _) => const SizedBox()),
+                if (video != null) VideoLatar(video, key: ValueKey(video.path)),
                 // Lapisan gelap agar teks terbaca di atas foto apa pun
                 DecoratedBox(
                   decoration: BoxDecoration(
@@ -274,6 +326,7 @@ class LayarSambutan extends StatefulWidget {
     required this.namaTamu,
     required this.mulai,
     this.jam = DateTime.now,
+    this.video = true,
   });
 
   static const lama = Duration(seconds: 15);
@@ -284,6 +337,7 @@ class LayarSambutan extends StatefulWidget {
   final String namaTamu;
   final VoidCallback mulai;
   final DateTime Function() jam;
+  final bool video;
 
   @override
   State<LayarSambutan> createState() => _LayarSambutanState();
@@ -306,7 +360,7 @@ class _LayarSambutanState extends State<LayarSambutan> {
 
   @override
   Widget build(BuildContext context) {
-    final gaya = _Gaya(widget.konfigurasi, widget.gudang);
+    final gaya = _Gaya(widget.konfigurasi, widget.gudang, video: widget.video);
     final waktu = widget.konfigurasi.waktuSetempat(widget.jam());
     // Nama tamu di baris sendiri bila salam berbentuk "..., {nama_tamu}"
     final salam = widget.konfigurasi.salamSambutan
@@ -476,17 +530,26 @@ class _Beranda extends StatelessWidget {
     required this.kategori,
     required this.fokusKategori,
     required this.buka,
+    required this.fokusKanal,
+    required this.bukaKanal,
+    required this.pesan,
   });
 
   final _Gaya gaya;
   final List<Kategori> kategori;
   final int? fokusKategori;
   final ValueChanged<Kategori> buka;
+  final int? fokusKanal;
+  final ValueChanged<Kanal> bukaKanal;
+
+  /// Kenapa kanal tidak bisa dibuka.
+  final String? pesan;
 
   @override
   Widget build(BuildContext context) {
     final k = gaya.k;
     final kembaliKeKategori = kategori.any((x) => x.id == fokusKategori);
+    final kanalAwal = max(0, k.kanal.indexWhere((x) => x.nomor == fokusKanal));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -497,9 +560,9 @@ class _Beranda extends StatelessWidget {
             tinggi: 160,
             children: [
               for (final (i, kanal) in k.kanal.indexed)
-                // Memutar kanal menyusul di tahap berikutnya
                 Sorot(
-                  awal: i == 0 && !kembaliKeKategori,
+                  awal: i == kanalAwal && !kembaliKeKategori,
+                  onTap: () => bukaKanal(kanal),
                   child: _KartuKanal(gaya: gaya, kanal: kanal, urutan: i),
                 ),
             ],
@@ -527,7 +590,11 @@ class _Beranda extends StatelessWidget {
             ],
           ),
         ],
-        const Spacer(),
+        Expanded(
+          child: Center(
+            child: pesan == null ? null : Text(pesan!, style: const TextStyle(fontSize: 32, color: Colors.white)),
+          ),
+        ),
         Row(
           children: [
             Expanded(
