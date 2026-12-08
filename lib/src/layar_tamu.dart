@@ -61,7 +61,11 @@ const _warnaKartu = [
   [Color(0xFF8A63C9), Color(0xFF4A2A85)],
   [Color(0xFF4AA86B), Color(0xFF1D6A3A)],
 ];
-const _kartu = Color(0x24FFFFFF);
+// Gelap tembus pandang: tulisan putih tetap terbaca di atas foto terang maupun gelap
+const _kartu = Color(0x73000000);
+
+/// Warna tulisan penanda. Tetap, tidak ikut branding, supaya selalu terbaca.
+const _penanda = Warna.pelita;
 
 String _inisial(String nama) {
   final kata = nama.split(RegExp(r'\s+')).where((k) => k.isNotEmpty).toList();
@@ -185,6 +189,7 @@ class _LayarTamuState extends State<LayarTamu> {
             _PitaAtas(
               gaya: gaya,
               judul: beranda ? widget.konfigurasi.namaProperti : 'Informasi Hotel',
+              alamat: beranda ? widget.konfigurasi.alamat : null,
               jam: jam,
               keterangan: beranda ? 'Kamar ${widget.nomorKamar}  ·  $tanggal' : 'Kamar ${widget.nomorKamar}',
             ),
@@ -248,7 +253,8 @@ class _Panggung extends StatelessWidget {
   Widget build(BuildContext context) {
     final latar = gaya.berkas(gaya.k.gambarLatar);
     final video = gaya.video ? gaya.berkas(gaya.k.videoLatar) : null;
-    final gelap = Color.lerp(gaya.utama, Colors.black, 0.65)!;
+    // Warna utama yang terang digelapkan lebih jauh
+    final gelap = Color.lerp(gaya.utama, Colors.black, 0.65 + 0.2 * gaya.utama.computeLuminance())!;
     return Kanvas(
       latar: LinearGradient(
         begin: Alignment.topLeft,
@@ -275,6 +281,16 @@ class _Panggung extends StatelessWidget {
                     ),
                   ),
                 ),
+                const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Color(0x80000000), Color(0x00000000), Color(0x00000000), Color(0x99000000)],
+                      stops: [0, 0.25, 0.72, 1],
+                    ),
+                  ),
+                ),
               ],
             ),
       jarak: const EdgeInsets.fromLTRB(80, 48, 80, 56),
@@ -297,13 +313,13 @@ class _Wifi extends StatelessWidget {
     if (k.wifiNama == null) return const SizedBox();
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 12),
-      decoration: BoxDecoration(color: _kartu, borderRadius: BorderRadius.circular(40)),
+      decoration: BoxDecoration(color: const Color(0xA6000000), borderRadius: BorderRadius.circular(40)),
       child: Text.rich(
         TextSpan(
           children: [
-            TextSpan(
+            const TextSpan(
               text: 'Wi-Fi  ',
-              style: TextStyle(color: gaya.aksen, fontWeight: FontWeight.w700),
+              style: TextStyle(color: _penanda, fontWeight: FontWeight.w700),
             ),
             TextSpan(text: [k.wifiNama, ?k.wifiSandi].join('  ·  ')),
           ],
@@ -376,6 +392,7 @@ class _LayarSambutanState extends State<LayarSambutan> {
             _PitaAtas(
               gaya: gaya,
               judul: widget.konfigurasi.namaProperti,
+              alamat: widget.konfigurasi.alamat,
               jam: _jam(waktu),
               keterangan: _tanggal(waktu),
             ),
@@ -388,7 +405,7 @@ class _LayarSambutanState extends State<LayarSambutan> {
                   children: [
                     Text(
                       'KAMAR ${widget.nomorKamar}',
-                      style: TextStyle(fontSize: 34, letterSpacing: 5, color: gaya.aksen),
+                      style: const TextStyle(fontSize: 34, letterSpacing: 5, color: _penanda),
                     ),
                     const SizedBox(height: 22),
                     // Salam atau nama yang panjang diperkecil, tidak dipotong
@@ -435,10 +452,11 @@ class _LayarSambutanState extends State<LayarSambutan> {
 }
 
 class _PitaAtas extends StatelessWidget {
-  const _PitaAtas({required this.gaya, required this.judul, required this.jam, required this.keterangan});
+  const _PitaAtas({required this.gaya, required this.judul, required this.jam, required this.keterangan, this.alamat});
 
   final _Gaya gaya;
   final String judul;
+  final String? alamat;
   final String jam;
   final String keterangan;
 
@@ -466,11 +484,24 @@ class _PitaAtas extends StatelessWidget {
           ),
         const SizedBox(width: 28),
         Expanded(
-          child: Text(
-            judul,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 38, fontWeight: FontWeight.w700),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                judul,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 38, fontWeight: FontWeight.w700),
+              ),
+              if (alamat != null)
+                Text(
+                  alamat!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 24, color: Warna.redup),
+                ),
+            ],
           ),
         ),
         const SizedBox(width: 28),
@@ -964,34 +995,41 @@ class _DetailState extends State<_Detail> {
                     child: ConstrainedBox(
                       // Tanpa foto, baris teks tidak dibiarkan selebar layar
                       constraints: const BoxConstraints(maxWidth: 1300),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '${widget.kategori.nama.toUpperCase()}  ·  '
-                            '${widget.indeks + 1} / ${widget.kategori.konten.length}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: 28, letterSpacing: 3, color: widget.gaya.aksen),
-                          ),
-                          const SizedBox(height: 14),
-                          Text(
-                            c.judul,
-                            maxLines: 3,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 72, fontWeight: FontWeight.w800, height: 1.1),
-                          ),
-                          const SizedBox(height: 28),
-                          Expanded(
-                            child: SingleChildScrollView(
-                              controller: _gulung,
-                              child: Text(
-                                c.isi ?? '',
-                                style: const TextStyle(fontSize: 38, height: 1.5, color: Warna.redup),
+                      // Bidang gelap: teks tetap terbaca di atas bagian foto latar yang terang
+                      child: Container(
+                        // Sejajar dengan foto; teks panjang bergulir di dalamnya
+                        height: foto == null ? null : 540,
+                        padding: const EdgeInsets.all(36),
+                        decoration: BoxDecoration(color: _kartu, borderRadius: BorderRadius.circular(26)),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${widget.kategori.nama.toUpperCase()}  ·  '
+                              '${widget.indeks + 1} / ${widget.kategori.konten.length}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 28, letterSpacing: 3, color: _penanda),
+                            ),
+                            const SizedBox(height: 14),
+                            Text(
+                              c.judul,
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 72, fontWeight: FontWeight.w800, height: 1.1),
+                            ),
+                            const SizedBox(height: 28),
+                            Expanded(
+                              child: SingleChildScrollView(
+                                controller: _gulung,
+                                child: Text(
+                                  c.isi ?? '',
+                                  style: const TextStyle(fontSize: 38, height: 1.5, color: Warna.redup),
+                                ),
                               ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),

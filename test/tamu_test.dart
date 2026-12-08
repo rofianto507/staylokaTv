@@ -59,6 +59,7 @@ void main() {
     testWidgets('beranda, daftar, detail muat di ${ukuran.width.toInt()}x${ukuran.height.toInt()}', (tester) async {
       final p = await buka(tester, ukuran: ukuran);
       expect(find.text('Hotel Uji Stayloka'), findsOneWidget);
+      expect(find.text('Jl. Uji No. 1, Samosir'), findsOneWidget);
       expect(find.text('10.05'), findsOneWidget, reason: 'WIB');
       expect(find.text('Kamar 101  ·  Selasa, 8 Desember'), findsOneWidget);
       expect(find.textContaining('Uji-Guest  ·  sandi-tamu', findRichText: true), findsOneWidget);

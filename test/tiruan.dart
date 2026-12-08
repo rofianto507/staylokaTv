@@ -81,6 +81,7 @@ class ServerTiruan {
       'warna_utama': '#0D2330',
       'warna_aksen': '#E8B04B',
       'zona_waktu': 'WIB',
+      'alamat': 'Jl. Uji No. 1, Samosir',
       'wifi_nama': 'Uji-Guest',
       'wifi_sandi': 'sandi-tamu',
       'logo': null,

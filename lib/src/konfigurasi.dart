@@ -49,6 +49,7 @@ class Konfigurasi {
   Konfigurasi._({
     required this.kodeProperti,
     required this.namaProperti,
+    required this.alamat,
     required this.warnaUtama,
     required this.warnaAksen,
     required this.salamSambutan,
@@ -64,6 +65,7 @@ class Konfigurasi {
 
   final String kodeProperti;
   final String namaProperti;
+  final String? alamat;
   final String? warnaUtama;
   final String? warnaAksen;
 
@@ -126,6 +128,7 @@ class Konfigurasi {
     return Konfigurasi._(
       kodeProperti: properti['kode'] as String,
       namaProperti: _teks(properti['nama']) ?? '',
+      alamat: _teks(b['alamat']),
       warnaUtama: _teks(b['warna_utama']),
       warnaAksen: _teks(b['warna_aksen']),
       salamSambutan: _teks(b['salam_sambutan']) ?? 'Selamat datang, {nama_tamu}',
