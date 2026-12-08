@@ -76,7 +76,7 @@ class LayarKode extends StatelessWidget {
   }
 }
 
-/// Sementara sampai Beranda dibuat di tahap 2.
+/// Layar bawaan: sudah dipasang, tetapi belum ada konten terbit yang bisa ditampilkan.
 class LayarTerpasang extends StatelessWidget {
   const LayarTerpasang({super.key, required this.namaProperti, required this.nomorKamar});
 
@@ -85,6 +85,11 @@ class LayarTerpasang extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Tombol Kembali diabaikan di layar yang dilihat tamu
+    return PopScope(canPop: false, child: _isi());
+  }
+
+  Widget _isi() {
     return Kanvas(
       child: Stack(
         children: [
@@ -126,6 +131,10 @@ class LayarTidakTersedia extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return PopScope(canPop: false, child: _isi());
+  }
+
+  Widget _isi() {
     return _Pusat(
       latar: Kanvas.latarMerah,
       children: [

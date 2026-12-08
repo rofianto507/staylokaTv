@@ -1,0 +1,153 @@
+/// Isi `konfigurasi` dari /konfigurasi (skema 1, docs/API_TV.md pada modul Odoo).
+library;
+
+const skemaDikenal = 1;
+
+String? _teks(Object? v) => v is String && v.trim().isNotEmpty ? v : null;
+Iterable<Map> _daftar(Object? v) => v is List ? v.whereType<Map>() : const [];
+
+final _polaSha1 = RegExp(r'^[0-9a-f]{40}$');
+
+/// Sidik berkas media. Dipakai sebagai nama berkas, jadi bentuk lain ditolak.
+String? _sha1(Object? media) {
+  final v = media is Map ? media['sha1'] : null;
+  return v is String && _polaSha1.hasMatch(v) ? v : null;
+}
+
+class Kanal {
+  const Kanal({required this.nomor, required this.nama, required this.sumber, required this.nilai, this.logo});
+  final int nomor;
+  final String nama;
+  final String sumber;
+  final String nilai;
+  final String? logo;
+}
+
+class Konten {
+  const Konten({required this.id, required this.judul, this.isi, this.gambar, this.mulai, this.selesai});
+  final int id;
+  final String judul;
+  final String? isi;
+  final String? gambar;
+
+  /// Tanggal `yyyy-mm-dd` menurut zona waktu properti; null = tanpa batas.
+  final String? mulai;
+  final String? selesai;
+
+  bool tayang(String hariIni) =>
+      (mulai == null || mulai!.compareTo(hariIni) <= 0) && (selesai == null || selesai!.compareTo(hariIni) >= 0);
+}
+
+class Kategori {
+  const Kategori({required this.id, required this.nama, required this.konten});
+  final int id;
+  final String nama;
+  final List<Konten> konten;
+}
+
+class Konfigurasi {
+  Konfigurasi._({
+    required this.kodeProperti,
+    required this.namaProperti,
+    required this.warnaUtama,
+    required this.warnaAksen,
+    required this.zonaWaktu,
+    required this.wifiNama,
+    required this.wifiSandi,
+    required this.logo,
+    required this.gambarLatar,
+    required this.kanal,
+    required this.kategori,
+  });
+
+  final String kodeProperti;
+  final String namaProperti;
+  final String? warnaUtama;
+  final String? warnaAksen;
+  final String zonaWaktu;
+  final String? wifiNama;
+  final String? wifiSandi;
+  final String? logo;
+  final String? gambarLatar;
+  final List<Kanal> kanal;
+  final List<Kategori> kategori;
+
+  /// Semua berkas yang perlu diunduh. Video latar belum diputar, jadi tidak diunduh.
+  Set<String> get media => {
+    ?logo,
+    ?gambarLatar,
+    for (final k in kanal) ?k.logo,
+    for (final k in kategori)
+      for (final c in k.konten) ?c.gambar,
+  };
+
+  /// Waktu setempat properti. Indonesia tidak mengenal waktu musim panas.
+  DateTime waktuSetempat(DateTime sekarang) => sekarang.toUtc().add(
+    Duration(
+      hours: switch (zonaWaktu) {
+        'WITA' => 8,
+        'WIT' => 9,
+        _ => 7,
+      },
+    ),
+  );
+
+  /// Kategori beserta konten yang sedang tayang; kategori kosong disembunyikan.
+  List<Kategori> kategoriTayang(DateTime sekarang) {
+    final hari = waktuSetempat(sekarang).toIso8601String().substring(0, 10);
+    return [
+      for (final k in kategori)
+        if (k.konten.any((c) => c.tayang(hari)))
+          Kategori(id: k.id, nama: k.nama, konten: [...k.konten.where((c) => c.tayang(hari))]),
+    ];
+  }
+
+  /// FormatException bila bentuknya tidak bisa dipakai (termasuk skema yang lebih baru).
+  factory Konfigurasi.dariJson(Map<String, dynamic> j) {
+    final skema = j['skema'], properti = j['properti'];
+    if (skema is! int || skema > skemaDikenal) throw const FormatException('skema tidak dikenal');
+    if (properti is! Map || _teks(properti['kode']) == null) throw const FormatException('tanpa properti');
+    final b = j['branding'] is Map ? j['branding'] as Map : const {};
+    final konten = _daftar(j['konten']).toList();
+    return Konfigurasi._(
+      kodeProperti: properti['kode'] as String,
+      namaProperti: _teks(properti['nama']) ?? '',
+      warnaUtama: _teks(b['warna_utama']),
+      warnaAksen: _teks(b['warna_aksen']),
+      zonaWaktu: _teks(b['zona_waktu']) ?? 'WIB',
+      wifiNama: _teks(b['wifi_nama']),
+      wifiSandi: _teks(b['wifi_sandi']),
+      logo: _sha1(b['logo']),
+      gambarLatar: _sha1(b['gambar_latar']),
+      kanal: [
+        for (final k in _daftar(j['kanal']))
+          Kanal(
+            nomor: k['nomor'] is int ? k['nomor'] as int : 0,
+            nama: _teks(k['nama']) ?? '',
+            sumber: _teks(k['sumber']) ?? '',
+            nilai: _teks(k['nilai']) ?? '',
+            logo: _sha1(k['logo']),
+          ),
+      ],
+      kategori: [
+        for (final k in _daftar(j['kategori']))
+          Kategori(
+            id: k['id'] is int ? k['id'] as int : 0,
+            nama: _teks(k['nama']) ?? '',
+            konten: [
+              for (final c in konten)
+                if (c['kategori_id'] == k['id'])
+                  Konten(
+                    id: c['id'] is int ? c['id'] as int : 0,
+                    judul: _teks(c['judul']) ?? '',
+                    isi: _teks(c['isi']),
+                    gambar: _sha1(c['gambar']),
+                    mulai: _teks(c['tayang_mulai']),
+                    selesai: _teks(c['tayang_selesai']),
+                  ),
+            ],
+          ),
+      ],
+    );
+  }
+}

@@ -5,6 +5,7 @@ class StatusTv {
   const StatusTv({
     required this.pasang,
     this.kodePasangan,
+    this.kodeProperti,
     this.namaProperti,
     this.nomorKamar,
     this.layanan,
@@ -13,6 +14,7 @@ class StatusTv {
 
   final StatusPasang pasang;
   final String? kodePasangan;
+  final String? kodeProperti;
   final String? namaProperti;
   final String? nomorKamar;
   final String? layanan;
@@ -27,6 +29,7 @@ class StatusTv {
     return StatusTv(
       pasang: pasang,
       kodePasangan: j['kode_pasangan'] as String?,
+      kodeProperti: properti is Map ? properti['kode'] as String? : null,
       namaProperti: properti is Map ? properti['nama'] as String? : null,
       nomorKamar: kamar is Map ? kamar['nomor']?.toString() : null,
       layanan: j['layanan'] as String?,
@@ -37,7 +40,7 @@ class StatusTv {
   /// Disimpan supaya TV yang menyala tanpa jaringan tetap tahu kamarnya.
   Map<String, dynamic> keJson() => {
     'status_pasang': pasang.name,
-    'properti': {'nama': namaProperti},
+    'properti': {'kode': kodeProperti, 'nama': namaProperti},
     'kamar': {'nomor': nomorKamar},
     'layanan': layanan,
     'versi_terbit': versiTerbit,

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import 'layar.dart';
 import 'layar_setelan.dart';
+import 'layar_tamu.dart';
 import 'pengendali.dart';
 import 'tema.dart';
 
@@ -18,9 +19,10 @@ const urutanSetelan = [
 ];
 
 class AplikasiStayloka extends StatefulWidget {
-  const AplikasiStayloka({super.key, required this.pengendali});
+  const AplikasiStayloka({super.key, required this.pengendali, this.jam = DateTime.now});
 
   final Pengendali pengendali;
+  final DateTime Function() jam;
 
   @override
   State<AplikasiStayloka> createState() => _AplikasiStaylokaState();
@@ -81,6 +83,12 @@ class _AplikasiStaylokaState extends State<AplikasiStayloka> {
         batal: p.sudahDiatur ? p.tutupSetelan : null,
       ),
       Layar.kode => LayarKode(kode: p.kode ?? '', bukaSetelan: p.bukaSetelan),
+      Layar.terpasang when p.konfigurasi != null => LayarTamu(
+        konfigurasi: p.konfigurasi!,
+        gudang: p.gudang,
+        nomorKamar: p.status?.nomorKamar ?? '',
+        jam: widget.jam,
+      ),
       Layar.terpasang => LayarTerpasang(
         namaProperti: p.status?.namaProperti ?? '',
         nomorKamar: p.status?.nomorKamar ?? '',

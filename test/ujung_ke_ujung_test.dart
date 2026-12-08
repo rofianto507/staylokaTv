@@ -8,6 +8,7 @@ library;
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stayloka_tv/src/gudang.dart';
 import 'package:stayloka_tv/src/model.dart';
 import 'package:stayloka_tv/src/pengendali.dart';
 
@@ -18,7 +19,9 @@ void main() {
 
   test('daftar, dipasang, dilepas, daftar ulang', skip: server == null ? 'STAYLOKA_UJI_SERVER kosong' : null, () async {
     final simpanan = SimpananMemori()..setelan = Setelan(server!, 'stayloka');
-    final p = Pengendali(simpanan: simpanan, model: 'Uji ujung ke ujung');
+    final gudang = Gudang(Directory.systemTemp.createTempSync('stayloka_e2e'));
+    addTearDown(gudang.kosongkan);
+    final p = Pengendali(simpanan: simpanan, gudang: gudang, model: 'Uji ujung ke ujung');
     addTearDown(p.dispose);
 
     Future<void> tunggu(bool Function() sampai) async {
@@ -37,6 +40,17 @@ void main() {
     await tunggu(() => p.layar == Layar.terpasang);
     // ignore: avoid_print
     print('TERPASANG=${p.status!.namaProperti}|${p.status!.nomorKamar}');
+    if (p.status!.versiTerbit > 0) {
+      await tunggu(() => p.konfigurasi != null);
+      final k = p.konfigurasi!;
+      final terunduh = k.media.where((s) => gudang.berkas(s).existsSync()).length;
+      // ignore: avoid_print
+      print(
+        'KONTEN=v${p.versiKonten} kanal=${k.kanal.length} kategori=${k.kategori.length} '
+        'media=$terunduh/${k.media.length}',
+      );
+      expect(terunduh, k.media.length);
+    }
     await tunggu(() => p.layar == Layar.kode);
     expect(simpanan.token, isNot(tokenPertama));
     // ignore: avoid_print

@@ -4,28 +4,32 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 
 import 'api.dart';
+import 'gudang.dart';
+import 'konfigurasi.dart';
 import 'model.dart';
 import 'penyimpanan.dart';
 
-const versiApp = '0.1.0';
+const versiApp = '0.2.0';
 
 enum Layar { memuat, setelan, kode, terpasang, tidakTersedia, galat }
 
 typedef PembuatApi = ApiTv Function(Setelan setelan);
 
-/// Alur TV: setelan → daftar → tunggu dipasang → pantau status.
+/// Alur TV: setelan → daftar → tunggu dipasang → pantau status dan ambil konfigurasi.
 ///
 /// Hanya satu permintaan berjalan pada satu waktu; putaran berikutnya dijadwalkan setelah selesai.
 class Pengendali extends ChangeNotifier {
-  Pengendali({required this.simpanan, required this.model, PembuatApi? buatApi})
+  Pengendali({required this.simpanan, required this.gudang, required this.model, PembuatApi? buatApi})
     : _buatApi = buatApi ?? ((s) => ApiTv(server: s.server, database: s.database));
 
   final Penyimpanan simpanan;
+  final Gudang gudang;
   final String model;
   final PembuatApi _buatApi;
 
   static const jedaMenunggu = Duration(seconds: 5);
   static const jedaTerpasang = Duration(seconds: 60);
+  static const jedaKontenGagal = Duration(seconds: 15);
   static const jedaTerlaluSering = Duration(minutes: 5);
 
   Layar layar = Layar.memuat;
@@ -33,6 +37,10 @@ class Pengendali extends ChangeNotifier {
   StatusTv? status;
   String? kode;
   String? pesan;
+
+  /// Konfigurasi terbit yang sedang dipakai; null = belum ada, tampilkan layar bawaan.
+  Konfigurasi? konfigurasi;
+  int versiKonten = 0;
 
   /// Benar bila pernah tersimpan: layar setelan boleh ditutup tanpa menyimpan.
   bool sudahDiatur = false;
@@ -56,7 +64,14 @@ class Pengendali extends ChangeNotifier {
     sudahDiatur = true;
     // Tampilkan keadaan terakhir lebih dulu, supaya TV tetap berguna tanpa jaringan
     final terakhir = await simpanan.bacaStatus();
-    if (terakhir != null && await simpanan.bacaToken() != null) _terapkan(terakhir);
+    if (terakhir != null && await simpanan.bacaToken() != null) {
+      final simpanKonten = await gudang.bacaKonfigurasi();
+      if (simpanKonten != null && simpanKonten.konfigurasi.kodeProperti == terakhir.kodeProperti) {
+        konfigurasi = simpanKonten.konfigurasi;
+        versiKonten = simpanKonten.versi;
+      }
+      _terapkan(terakhir);
+    }
     _api = _buatApi(setelan);
     await putaran();
   }
@@ -66,9 +81,7 @@ class Pengendali extends ChangeNotifier {
     _berhenti();
     if (pindah) {
       // Token hanya berlaku di server yang menerbitkannya
-      await simpanan.hapusPemasangan();
-      status = null;
-      kode = null;
+      await _lupakan();
     }
     await simpanan.simpanSetelan(baru);
     setelan = baru;
@@ -85,7 +98,13 @@ class Pengendali extends ChangeNotifier {
 
   Future<void> tutupSetelan() async {
     if (!sudahDiatur) return;
-    _tampil(Layar.memuat);
+    // Kembali ke layar sebelumnya tanpa menunggu server: tanpa jaringan, layar memuat tidak akan berganti
+    final terakhir = status;
+    if (terakhir == null) {
+      _tampil(Layar.memuat);
+    } else {
+      _terapkan(terakhir);
+    }
     await putaran();
   }
 
@@ -104,6 +123,7 @@ class Pengendali extends ChangeNotifier {
         if (basi()) return;
         await simpanan.simpanToken(hasil.token);
         _gagalBeruntun = 0;
+        await _lupakanKonten(); // pemasangan baru tidak mewarisi isi lama
         _terapkan(hasil.status);
         _jadwalkan(jedaMenunggu);
         return;
@@ -118,7 +138,8 @@ class Pengendali extends ChangeNotifier {
         case StatusPasang.terpasang:
           await simpanan.simpanStatus(baru);
           _terapkan(baru);
-          _jadwalkan(jedaTerpasang);
+          final lengkap = await _sinkronKonten(api, token, baru, basi);
+          if (!basi()) _jadwalkan(lengkap ? jedaTerpasang : jedaKontenGagal);
         case StatusPasang.menunggu:
           _terapkan(baru);
           _jadwalkan(jedaMenunggu);
@@ -134,10 +155,81 @@ class Pengendali extends ChangeNotifier {
     }
   }
 
-  Future<void> _daftarUlang() async {
+  /// Samakan konten TV dengan versi terbit. Mengembalikan false bila perlu dicoba lagi.
+  /// Kegagalan di sini tidak mengganggu layar: konten lama tetap tampil.
+  Future<bool> _sinkronKonten(ApiTv api, String token, StatusTv s, bool Function() basi) async {
+    if (!s.layananAktif) return true;
+    if (konfigurasi != null && (konfigurasi!.kodeProperti != s.kodeProperti || s.versiTerbit == 0)) {
+      await _lupakanKonten();
+      _tampil(layar);
+    }
+    if (s.versiTerbit == 0) return true;
+    try {
+      Map<String, dynamic>? mentah;
+      var versi = versiKonten;
+      var baru = konfigurasi;
+      if (baru == null || versi != s.versiTerbit) {
+        final data = await api.konfigurasi(token, versi: baru == null ? null : versi);
+        if (basi()) return true;
+        final isi = data['konfigurasi'];
+        if (isi is Map) {
+          mentah = isi.cast<String, dynamic>();
+          baru = Konfigurasi.dariJson(mentah);
+          versi = data['versi'] as int;
+          if (baru.kodeProperti != s.kodeProperti) return false;
+        }
+      }
+      if (baru == null) return false;
+
+      // Gambar diunduh lebih dulu, supaya layar berganti sekaligus
+      var lengkap = true;
+      var bertambah = false;
+      for (final sidik in baru.media) {
+        if (await gudang.berkas(sidik).exists()) continue;
+        try {
+          final isi = await api.media(token, sidik);
+          if (basi()) return true;
+          if (await gudang.simpanMedia(sidik, isi)) {
+            bertambah = true;
+          } else {
+            lengkap = false;
+          }
+        } on GalatServer {
+          lengkap = false;
+        }
+      }
+      if (basi()) return true;
+      if (mentah != null) {
+        await gudang.simpanKonfigurasi(versi, mentah);
+        konfigurasi = baru;
+        versiKonten = versi;
+        await gudang.buangMediaSelain(baru.media);
+      }
+      if (mentah != null || bertambah) _tampil(layar);
+      return lengkap;
+    } on TokenTidakSah {
+      rethrow;
+    } on Exception {
+      // Jaringan putus, jawaban server tidak dikenal (termasuk skema baru), atau penyimpanan penuh
+      return false;
+    }
+  }
+
+  Future<void> _lupakanKonten() async {
+    konfigurasi = null;
+    versiKonten = 0;
+    await gudang.kosongkan();
+  }
+
+  Future<void> _lupakan() async {
     await simpanan.hapusPemasangan();
     status = null;
     kode = null;
+    await _lupakanKonten();
+  }
+
+  Future<void> _daftarUlang() async {
+    await _lupakan();
     _tampil(Layar.memuat);
     _jadwalkan(Duration.zero);
   }

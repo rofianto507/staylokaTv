@@ -1,0 +1,129 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:stayloka_tv/src/aplikasi.dart';
+import 'package:stayloka_tv/src/model.dart';
+import 'package:stayloka_tv/src/pengendali.dart';
+import 'package:stayloka_tv/src/sorot.dart';
+
+import 'tiruan.dart';
+
+void main() {
+  Future<Pengendali> buka(WidgetTester tester, {Size ukuran = const Size(960, 540)}) async {
+    tester.view.physicalSize = ukuran;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final server = ServerTiruan()..terbit(1);
+    // Tanpa gambar: berkas sungguhan tidak dimuat di dalam testWidgets
+    final konfigurasi = ServerTiruan.contohKonfigurasi();
+    (konfigurasi['branding'] as Map)['gambar_latar'] = null;
+    server.terbit(1, konfigurasi: konfigurasi);
+    final simpanan = SimpananMemori()
+      ..setelan = Setelan.bawaan
+      ..token = 'tok';
+    final p = server.pengendali(simpanan);
+    await tester.pumpWidget(AplikasiStayloka(pengendali: p, jam: () => DateTime.utc(2026, 12, 8, 3, 5)));
+    await tester.runAsync(p.mulai);
+    await tester.pumpAndSettle();
+    return p;
+  }
+
+  Future<void> tutup(WidgetTester tester, Pengendali p) async {
+    await tester.pumpWidget(const SizedBox());
+    p.dispose();
+    await tester.runAsync(p.gudang.kosongkan);
+  }
+
+  Future<void> tekan(WidgetTester tester, LogicalKeyboardKey k) async {
+    await tester.sendKeyEvent(k);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> kembali(WidgetTester tester) async {
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+  }
+
+  /// Teks di dalam kartu yang sedang difokus.
+  String fokus(WidgetTester tester) {
+    final konteks = FocusManager.instance.primaryFocus?.context;
+    final sorot = konteks?.findAncestorWidgetOfExactType<Sorot>();
+    if (sorot == null) return '';
+    return tester
+        .widgetList<Text>(find.descendant(of: find.byWidget(sorot), matching: find.byType(Text)))
+        .map((t) => t.data ?? '')
+        .join('|');
+  }
+
+  for (final ukuran in const [Size(960, 540), Size(1280, 720), Size(1920, 1080), Size(1280, 800)]) {
+    testWidgets('beranda, daftar, detail muat di ${ukuran.width.toInt()}x${ukuran.height.toInt()}', (tester) async {
+      final p = await buka(tester, ukuran: ukuran);
+      expect(find.text('Hotel Uji Stayloka'), findsOneWidget);
+      expect(find.text('10.05'), findsOneWidget, reason: 'WIB');
+      expect(find.text('Kamar 101  ·  Selasa, 8 Desember'), findsOneWidget);
+      expect(find.textContaining('Uji-Guest  ·  sandi-tamu', findRichText: true), findsOneWidget);
+      expect(find.text('Kosong'), findsNothing);
+      await tekan(tester, LogicalKeyboardKey.arrowDown);
+      await tekan(tester, LogicalKeyboardKey.select);
+      expect(find.text('Informasi Hotel'), findsOneWidget);
+      expect(find.text('Kolam Renang'), findsOneWidget);
+      await tekan(tester, LogicalKeyboardKey.arrowRight);
+      await tekan(tester, LogicalKeyboardKey.select);
+      expect(find.text('FASILITAS  ·  1 / 4'), findsOneWidget);
+      await tutup(tester, p);
+    });
+  }
+
+  testWidgets('remote: baris kanal bergeser, OK pada kanal tidak berpindah layar', (tester) async {
+    final p = await buka(tester);
+    expect(fokus(tester), contains('Kanal Nomor 1'));
+    for (var i = 0; i < 11; i++) {
+      await tekan(tester, LogicalKeyboardKey.arrowRight);
+    }
+    expect(fokus(tester), contains('Kanal Nomor 12'));
+    expect(tester.getRect(find.text('Kanal Nomor 12')).right, lessThanOrEqualTo(960));
+    await tekan(tester, LogicalKeyboardKey.select);
+    expect(find.text('Kanal TV'), findsOneWidget);
+    await tutup(tester, p);
+  });
+
+  testWidgets('remote: kategori, konten, detail, lalu Kembali bertahap; Beranda tidak bisa ditutup', (tester) async {
+    final p = await buka(tester);
+    await tekan(tester, LogicalKeyboardKey.arrowDown);
+    await tekan(tester, LogicalKeyboardKey.arrowRight);
+    expect(fokus(tester), contains('Restoran'));
+    await tekan(tester, LogicalKeyboardKey.select);
+    expect(fokus(tester), 'Restoran|1');
+    expect(find.text('Sarapan Pagi'), findsOneWidget);
+
+    // Fokus di rel mengganti isi kanan
+    await tekan(tester, LogicalKeyboardKey.arrowUp);
+    expect(fokus(tester), 'Fasilitas|4');
+    expect(find.text('Sudah Lewat'), findsNothing);
+
+    // Kanan ke kartu pertama; dari kolom pertama kiri kembali ke kategori yang dibuka
+    await tekan(tester, LogicalKeyboardKey.arrowRight);
+    expect(fokus(tester), startsWith('Kolam Renang'));
+    await tekan(tester, LogicalKeyboardKey.arrowDown);
+    expect(fokus(tester), startsWith('Ruang Anak'));
+    await tekan(tester, LogicalKeyboardKey.arrowLeft);
+    expect(fokus(tester), 'Fasilitas|4');
+
+    await tekan(tester, LogicalKeyboardKey.arrowRight);
+    await tekan(tester, LogicalKeyboardKey.select);
+    expect(find.text('FASILITAS  ·  1 / 4'), findsOneWidget);
+    await tekan(tester, LogicalKeyboardKey.arrowDown); // gulir teks panjang
+    await tekan(tester, LogicalKeyboardKey.arrowRight);
+    expect(find.text('FASILITAS  ·  2 / 4'), findsOneWidget);
+
+    await kembali(tester);
+    expect(fokus(tester), startsWith('Spa'), reason: 'fokus kembali ke konten terakhir dibaca');
+    await kembali(tester);
+    expect(find.text('Kanal TV'), findsOneWidget);
+    expect(fokus(tester), startsWith('Fasilitas'));
+    await kembali(tester);
+    expect(find.text('Kanal TV'), findsOneWidget);
+    expect(p.layar, Layar.terpasang);
+    await tutup(tester, p);
+  });
+}

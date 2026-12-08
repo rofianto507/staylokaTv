@@ -21,7 +21,13 @@ final temaStayloka = ThemeData(
 /// Semua layar digambar pada kanvas 1920×1080 lalu diskalakan ke ukuran TV,
 /// sehingga ukurannya sama dengan rancangan (docs/RANCANGAN_TV.html).
 class Kanvas extends StatelessWidget {
-  const Kanvas({super.key, required this.child, this.latar = latarStayloka});
+  const Kanvas({
+    super.key,
+    required this.child,
+    this.latar = latarStayloka,
+    this.belakang,
+    this.jarak = const EdgeInsets.all(80),
+  });
 
   static const latarStayloka = LinearGradient(
     begin: Alignment.topCenter,
@@ -37,23 +43,33 @@ class Kanvas extends StatelessWidget {
   final Widget child;
   final Gradient latar;
 
+  /// Mengisi seluruh layar di belakang kanvas (foto latar).
+  final Widget? belakang;
+  final EdgeInsets jarak;
+
   @override
   Widget build(BuildContext context) {
     return DecoratedBox(
       decoration: BoxDecoration(gradient: latar),
-      child: Center(
-        child: FittedBox(
-          child: SizedBox(
-            width: 1920,
-            height: 1080,
-            // 80 px dari tepi: sebagian TV memotong pinggir layar (overscan)
-            // Material memberi gaya teks dasar; tanpanya teks tampil bergaris bawah kuning
-            child: Material(
-              type: MaterialType.transparency,
-              child: Padding(padding: const EdgeInsets.all(80), child: child),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          ?belakang,
+          Center(
+            child: FittedBox(
+              child: SizedBox(
+                width: 1920,
+                height: 1080,
+                // 80 px dari tepi: sebagian TV memotong pinggir layar (overscan)
+                // Material memberi gaya teks dasar; tanpanya teks tampil bergaris bawah kuning
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: Padding(padding: jarak, child: child),
+                ),
+              ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }

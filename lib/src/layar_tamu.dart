@@ -1,0 +1,827 @@
+/// Layar untuk tamu: Beranda, daftar informasi per kategori, dan detail (docs/RANCANGAN_TV.html).
+library;
+
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import 'gudang.dart';
+import 'konfigurasi.dart';
+import 'logo.dart';
+import 'sorot.dart';
+import 'tema.dart';
+
+enum _Halaman { beranda, daftar, detail }
+
+/// Warna dan gambar milik properti.
+class _Gaya {
+  _Gaya(this.k, this.gudang)
+    : utama = _warna(k.warnaUtama) ?? Warna.malam,
+      aksen = _warna(k.warnaAksen) ?? Warna.sambut;
+
+  final Konfigurasi k;
+  final Gudang gudang;
+  final Color utama;
+  final Color aksen;
+
+  /// Teks di atas warna aksen: warna utama bila cukup kontras, kalau tidak hitam atau putih.
+  Color get diAksen {
+    final a = aksen.computeLuminance(), u = utama.computeLuminance();
+    final kontras = (a > u ? a + 0.05 : u + 0.05) / (a > u ? u + 0.05 : a + 0.05);
+    if (kontras >= 3) return utama;
+    return a > 0.35 ? Colors.black : Colors.white;
+  }
+
+  File? berkas(String? sidik) {
+    if (sidik == null) return null;
+    final f = gudang.berkas(sidik);
+    return f.existsSync() ? f : null;
+  }
+
+  static Color? _warna(String? hex) {
+    final cocok = RegExp(r'^#?([0-9a-fA-F]{6})$').firstMatch(hex ?? '');
+    return cocok == null ? null : Color(0xFF000000 | int.parse(cocok[1]!, radix: 16));
+  }
+}
+
+const _hari = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
+const _bulan = [
+  'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', //
+  'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
+];
+const _warnaKartu = [
+  [Color(0xFF2A9FC9), Color(0xFF0B5F86)],
+  [Color(0xFFD9783B), Color(0xFF8A3A14)],
+  [Color(0xFF8A63C9), Color(0xFF4A2A85)],
+  [Color(0xFF4AA86B), Color(0xFF1D6A3A)],
+];
+const _kartu = Color(0x24FFFFFF);
+
+String _inisial(String nama) {
+  final kata = nama.split(RegExp(r'\s+')).where((k) => k.isNotEmpty).toList();
+  if (kata.isEmpty) return '';
+  final dua = kata.length > 1 ? kata[0].characters.first + kata[1].characters.first : kata[0].characters.take(2).string;
+  return dua.toUpperCase();
+}
+
+class LayarTamu extends StatefulWidget {
+  const LayarTamu({
+    super.key,
+    required this.konfigurasi,
+    required this.gudang,
+    required this.nomorKamar,
+    this.jam = DateTime.now,
+  });
+
+  final Konfigurasi konfigurasi;
+  final Gudang gudang;
+  final String nomorKamar;
+  final DateTime Function() jam;
+
+  @override
+  State<LayarTamu> createState() => _LayarTamuState();
+}
+
+class _LayarTamuState extends State<LayarTamu> {
+  late final Timer _detik;
+  _Halaman _halaman = _Halaman.beranda;
+  int? _kategori; // terakhir dibuka, supaya fokus kembali ke tempatnya
+  int? _konten;
+
+  @override
+  void initState() {
+    super.initState();
+    // Jam di layar, juga masa tayang konten yang berganti hari
+    _detik = Timer.periodic(const Duration(seconds: 10), (_) => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _detik.cancel();
+    super.dispose();
+  }
+
+  void _kembali() {
+    // Di Beranda tombol Kembali diabaikan: tamu tidak boleh keluar dari aplikasi tanpa sengaja
+    if (_halaman == _Halaman.beranda) return;
+    setState(() => _halaman = _halaman == _Halaman.detail ? _Halaman.daftar : _Halaman.beranda);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final gaya = _Gaya(widget.konfigurasi, widget.gudang);
+    final sekarang = widget.jam();
+    final kategori = widget.konfigurasi.kategoriTayang(sekarang);
+    final waktu = widget.konfigurasi.waktuSetempat(sekarang);
+    final aktif = kategori.where((k) => k.id == _kategori).firstOrNull;
+    final indeks = aktif?.konten.indexWhere((c) => c.id == _konten) ?? -1;
+
+    // Konten bisa hilang saat sedang dibuka (terbit baru atau masa tayang habis)
+    var halaman = _halaman;
+    if (halaman == _Halaman.detail && indeks < 0) halaman = _Halaman.daftar;
+    if (halaman == _Halaman.daftar && kategori.isEmpty) halaman = _Halaman.beranda;
+
+    final jam = '${waktu.hour.toString().padLeft(2, '0')}.${waktu.minute.toString().padLeft(2, '0')}';
+    final tanggal = '${_hari[waktu.weekday - 1]}, ${waktu.day} ${_bulan[waktu.month - 1]}';
+    final beranda = halaman == _Halaman.beranda;
+
+    final latar = gaya.berkas(widget.konfigurasi.gambarLatar);
+    final gelap = Color.lerp(gaya.utama, Colors.black, 0.65)!;
+
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (sudah, _) {
+        if (!sudah) _kembali();
+      },
+      child: Kanvas(
+        latar: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color.lerp(gaya.utama, Colors.white, 0.10)!, gaya.utama, gelap],
+        ),
+        belakang: latar == null
+            ? null
+            : Stack(
+                fit: StackFit.expand,
+                children: [
+                  Image.file(latar, fit: BoxFit.cover, cacheWidth: 1920, errorBuilder: (_, _, _) => const SizedBox()),
+                  // Lapisan gelap agar teks terbaca di atas foto apa pun
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          gelap.withValues(alpha: 0.84),
+                          gelap.withValues(alpha: 0.64),
+                          gelap.withValues(alpha: 0.5),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+        jarak: const EdgeInsets.fromLTRB(80, 48, 80, 56),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _PitaAtas(
+              gaya: gaya,
+              judul: beranda ? widget.konfigurasi.namaProperti : 'Informasi Hotel',
+              jam: jam,
+              keterangan: beranda ? 'Kamar ${widget.nomorKamar}  ·  $tanggal' : 'Kamar ${widget.nomorKamar}',
+            ),
+            Expanded(
+              child: switch (halaman) {
+                _Halaman.beranda => _Beranda(
+                  key: const ValueKey('beranda'),
+                  gaya: gaya,
+                  kategori: kategori,
+                  fokusKategori: _kategori,
+                  buka: (k) => setState(() {
+                    _kategori = k.id;
+                    _konten = null;
+                    _halaman = _Halaman.daftar;
+                  }),
+                ),
+                _Halaman.daftar => _Daftar(
+                  key: const ValueKey('daftar'),
+                  gaya: gaya,
+                  kategori: kategori,
+                  aktif: aktif ?? kategori.first,
+                  fokusKonten: _konten,
+                  pilih: (k) => setState(() {
+                    _kategori = k.id;
+                    _konten = null;
+                  }),
+                  baca: (c) => setState(() {
+                    _kategori = (aktif ?? kategori.first).id;
+                    _konten = c.id;
+                    _halaman = _Halaman.detail;
+                  }),
+                ),
+                _Halaman.detail => _Detail(
+                  key: ValueKey('detail $_konten'),
+                  gaya: gaya,
+                  kategori: aktif!,
+                  indeks: indeks,
+                  pindah: (i) => setState(() => _konten = aktif.konten[i].id),
+                ),
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PitaAtas extends StatelessWidget {
+  const _PitaAtas({required this.gaya, required this.judul, required this.jam, required this.keterangan});
+
+  final _Gaya gaya;
+  final String judul;
+  final String jam;
+  final String keterangan;
+
+  @override
+  Widget build(BuildContext context) {
+    final logo = gaya.berkas(gaya.k.logo);
+    final inisial = Container(
+      width: 84,
+      height: 84,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(color: gaya.aksen, borderRadius: BorderRadius.circular(20)),
+      child: Text(
+        _inisial(gaya.k.namaProperti),
+        style: TextStyle(fontSize: 34, fontWeight: FontWeight.w800, color: gaya.diAksen),
+      ),
+    );
+    return Row(
+      children: [
+        if (logo == null)
+          inisial
+        else
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 220, maxHeight: 84),
+            child: Image.file(logo, height: 84, fit: BoxFit.contain, errorBuilder: (_, _, _) => inisial),
+          ),
+        const SizedBox(width: 28),
+        Expanded(
+          child: Text(
+            judul,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 38, fontWeight: FontWeight.w700),
+          ),
+        ),
+        const SizedBox(width: 28),
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Text(jam, style: const TextStyle(fontSize: 56, fontWeight: FontWeight.w600, height: 1)),
+            const SizedBox(height: 6),
+            Text(keterangan, style: const TextStyle(fontSize: 24, color: Warna.redup)),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// Baris mendatar yang bergeser mengikuti fokus.
+class _Rel extends StatelessWidget {
+  const _Rel({required this.judul, required this.tinggi, required this.children});
+
+  final String judul;
+  final double tinggi;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          judul,
+          style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w600, color: Warna.redup),
+        ),
+        const SizedBox(height: 20),
+        SizedBox(
+          height: tinggi,
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.none,
+            child: Row(
+              children: [
+                for (final (i, anak) in children.indexed) ...[if (i > 0) const SizedBox(width: 24), anak],
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _Beranda extends StatelessWidget {
+  const _Beranda({
+    super.key,
+    required this.gaya,
+    required this.kategori,
+    required this.fokusKategori,
+    required this.buka,
+  });
+
+  final _Gaya gaya;
+  final List<Kategori> kategori;
+  final int? fokusKategori;
+  final ValueChanged<Kategori> buka;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = gaya.k;
+    final kembaliKeKategori = kategori.any((x) => x.id == fokusKategori);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (k.kanal.isNotEmpty) ...[
+          const SizedBox(height: 42),
+          _Rel(
+            judul: 'Kanal TV',
+            tinggi: 160,
+            children: [
+              for (final (i, kanal) in k.kanal.indexed)
+                // Memutar kanal menyusul di tahap berikutnya
+                Sorot(
+                  awal: i == 0 && !kembaliKeKategori,
+                  child: _KartuKanal(gaya: gaya, kanal: kanal, urutan: i),
+                ),
+            ],
+          ),
+        ],
+        if (kategori.isNotEmpty) ...[
+          const SizedBox(height: 42),
+          _Rel(
+            judul: 'Informasi Hotel',
+            tinggi: 230,
+            children: [
+              for (final (i, x) in kategori.indexed)
+                Sorot(
+                  awal: kembaliKeKategori ? x.id == fokusKategori : k.kanal.isEmpty && i == 0,
+                  onTap: () => buka(x),
+                  child: _KartuFoto(
+                    lebar: 384,
+                    tinggi: 230,
+                    foto: gaya.berkas(x.konten.map((c) => c.gambar).nonNulls.firstOrNull),
+                    urutan: i,
+                    judul: x.nama,
+                    keterangan: '${x.konten.length} informasi',
+                  ),
+                ),
+            ],
+          ),
+        ],
+        const Spacer(),
+        Row(
+          children: [
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: k.wifiNama == null
+                    ? const SizedBox()
+                    : Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 12),
+                        decoration: BoxDecoration(color: _kartu, borderRadius: BorderRadius.circular(40)),
+                        child: Text.rich(
+                          TextSpan(
+                            children: [
+                              TextSpan(
+                                text: 'Wi-Fi  ',
+                                style: TextStyle(color: gaya.aksen, fontWeight: FontWeight.w700),
+                              ),
+                              TextSpan(text: [k.wifiNama, ?k.wifiSandi].join('  ·  ')),
+                            ],
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 26),
+                        ),
+                      ),
+              ),
+            ),
+            const SizedBox(width: 30),
+            const _Petunjuk([('◀ ▶ ▲ ▼', 'pilih'), ('OK', 'buka')]),
+            const SizedBox(width: 22),
+            const Text('Powered by', style: TextStyle(fontSize: 22, color: Warna.redup)),
+            const SizedBox(width: 12),
+            const LogoStayloka(ukuran: 28),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _KartuKanal extends StatelessWidget {
+  const _KartuKanal({required this.gaya, required this.kanal, required this.urutan});
+
+  final _Gaya gaya;
+  final Kanal kanal;
+  final int urutan;
+
+  @override
+  Widget build(BuildContext context) {
+    final logo = gaya.berkas(kanal.logo);
+    final lencana = Container(
+      width: 70,
+      height: 70,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(color: _warnaKartu[urutan % _warnaKartu.length][1], shape: BoxShape.circle),
+      child: Text(_inisial(kanal.nama), style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+    );
+    return Container(
+      width: 218,
+      height: 160,
+      color: _kartu,
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          if (logo == null)
+            lencana
+          else
+            Image.file(logo, width: 120, height: 70, fit: BoxFit.contain, errorBuilder: (_, _, _) => lencana),
+          const SizedBox(height: 12),
+          Text(kanal.nama, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 26)),
+        ],
+      ),
+    );
+  }
+}
+
+/// Kartu bergambar dengan judul di bawah; tanpa foto memakai warna.
+class _KartuFoto extends StatelessWidget {
+  const _KartuFoto({
+    required this.lebar,
+    required this.tinggi,
+    required this.foto,
+    required this.urutan,
+    required this.judul,
+    this.keterangan,
+  });
+
+  final double lebar;
+  final double tinggi;
+  final File? foto;
+  final int urutan;
+  final String judul;
+  final String? keterangan;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: lebar,
+      height: tinggi,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: _warnaKartu[urutan % _warnaKartu.length],
+              ),
+            ),
+          ),
+          if (foto != null)
+            Image.file(foto!, fit: BoxFit.cover, cacheWidth: 640, errorBuilder: (_, _, _) => const SizedBox()),
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.bottomCenter,
+                end: Alignment.topCenter,
+                colors: [Color(0xD1000000), Color(0x73000000), Color(0x00000000)],
+                stops: [0, 0.45, 0.75],
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(22),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.end,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  judul,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w600, height: 1.2),
+                ),
+                if (keterangan != null)
+                  Text(
+                    keterangan!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 22, color: Warna.redup),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Daftar extends StatefulWidget {
+  const _Daftar({
+    super.key,
+    required this.gaya,
+    required this.kategori,
+    required this.aktif,
+    required this.fokusKonten,
+    required this.pilih,
+    required this.baca,
+  });
+
+  final _Gaya gaya;
+  final List<Kategori> kategori;
+  final Kategori aktif;
+  final int? fokusKonten;
+  final ValueChanged<Kategori> pilih;
+  final ValueChanged<Konten> baca;
+
+  @override
+  State<_Daftar> createState() => _DaftarState();
+}
+
+class _DaftarState extends State<_Daftar> {
+  final _rel = <int, FocusNode>{};
+  final _pertama = FocusNode();
+
+  @override
+  void dispose() {
+    for (final n in _rel.values) {
+      n.dispose();
+    }
+    _pertama.dispose();
+    super.dispose();
+  }
+
+  FocusNode _nodeKategori(int id) => _rel[id] ??= FocusNode();
+
+  @override
+  Widget build(BuildContext context) {
+    final gaya = widget.gaya;
+    final konten = widget.aktif.konten;
+    final dariDetail = konten.any((c) => c.id == widget.fokusKonten);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 22),
+        Expanded(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 440,
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final k in widget.kategori)
+                        CallbackShortcuts(
+                          bindings: {const SingleActivator(LogicalKeyboardKey.arrowRight): _pertama.requestFocus},
+                          child: Padding(
+                            padding: const EdgeInsets.only(bottom: 14),
+                            child: Sorot(
+                              node: _nodeKategori(k.id),
+                              awal: !dariDetail && k.id == widget.aktif.id,
+                              sudut: 18,
+                              skala: 1.03,
+                              onFokus: () {
+                                if (k.id != widget.aktif.id) widget.pilih(k);
+                              },
+                              child: _ItemKategori(gaya: gaya, kategori: k, aktif: k.id == widget.aktif.id),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 40),
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(16),
+                  child: Wrap(
+                    spacing: 30,
+                    runSpacing: 30,
+                    children: [
+                      for (final (i, c) in konten.indexed)
+                        CallbackShortcuts(
+                          key: ValueKey(c.id),
+                          // Dari kolom pertama, kiri kembali ke kategori yang sedang dibuka (bukan yang sejajar)
+                          bindings: {
+                            if (i % 3 == 0)
+                              const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
+                                  _nodeKategori(widget.aktif.id).requestFocus(),
+                          },
+                          child: Sorot(
+                            node: i == 0 ? _pertama : null,
+                            awal: c.id == widget.fokusKonten,
+                            skala: 1.03,
+                            onTap: () => widget.baca(c),
+                            child: _KartuFoto(
+                              lebar: 390,
+                              tinggi: 320,
+                              foto: gaya.berkas(c.gambar),
+                              urutan: i,
+                              judul: c.judul,
+                              keterangan: c.isi?.split('\n').first,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 20),
+        const _Petunjuk([('◀ ▶ ▲ ▼', 'pilih'), ('OK', 'baca'), ('Kembali', 'ke Beranda')]),
+      ],
+    );
+  }
+}
+
+class _ItemKategori extends StatelessWidget {
+  const _ItemKategori({required this.gaya, required this.kategori, required this.aktif});
+
+  final _Gaya gaya;
+  final Kategori kategori;
+  final bool aktif;
+
+  @override
+  Widget build(BuildContext context) {
+    final warna = aktif ? gaya.diAksen : Warna.redup;
+    final tebal = aktif ? FontWeight.w700 : FontWeight.w400;
+    return Container(
+      color: aktif ? gaya.aksen : Colors.transparent,
+      padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 20),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              kategori.nama,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 34, fontWeight: tebal, color: warna),
+            ),
+          ),
+          Text('${kategori.konten.length}', style: TextStyle(fontSize: 28, color: warna)),
+        ],
+      ),
+    );
+  }
+}
+
+class _Detail extends StatefulWidget {
+  const _Detail({super.key, required this.gaya, required this.kategori, required this.indeks, required this.pindah});
+
+  final _Gaya gaya;
+  final Kategori kategori;
+  final int indeks;
+  final ValueChanged<int> pindah;
+
+  @override
+  State<_Detail> createState() => _DetailState();
+}
+
+class _DetailState extends State<_Detail> {
+  final _gulung = ScrollController();
+  final _node = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _node.requestFocus();
+    });
+  }
+
+  @override
+  void dispose() {
+    _gulung.dispose();
+    _node.dispose();
+    super.dispose();
+  }
+
+  void _geser(double jarak) {
+    if (!_gulung.hasClients) return;
+    _gulung.animateTo(
+      (_gulung.offset + jarak).clamp(0, _gulung.position.maxScrollExtent),
+      duration: const Duration(milliseconds: 150),
+      curve: Curves.easeOut,
+    );
+  }
+
+  void _keSamping(int arah) {
+    final i = widget.indeks + arah;
+    if (i >= 0 && i < widget.kategori.konten.length) widget.pindah(i);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.kategori.konten[widget.indeks];
+    final foto = widget.gaya.berkas(c.gambar);
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.arrowLeft): () => _keSamping(-1),
+        const SingleActivator(LogicalKeyboardKey.arrowRight): () => _keSamping(1),
+        const SingleActivator(LogicalKeyboardKey.arrowUp): () => _geser(-180),
+        const SingleActivator(LogicalKeyboardKey.arrowDown): () => _geser(180),
+      },
+      child: Focus(
+        focusNode: _node,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SizedBox(height: 50),
+            Expanded(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (foto != null) ...[
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(26),
+                      child: Image.file(
+                        foto,
+                        width: 960,
+                        height: 540,
+                        fit: BoxFit.cover,
+                        cacheWidth: 1280,
+                        errorBuilder: (_, _, _) => const SizedBox(width: 960, height: 540),
+                      ),
+                    ),
+                    const SizedBox(width: 64),
+                  ],
+                  Flexible(
+                    child: ConstrainedBox(
+                      // Tanpa foto, baris teks tidak dibiarkan selebar layar
+                      constraints: const BoxConstraints(maxWidth: 1300),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${widget.kategori.nama.toUpperCase()}  ·  '
+                            '${widget.indeks + 1} / ${widget.kategori.konten.length}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 28, letterSpacing: 3, color: widget.gaya.aksen),
+                          ),
+                          const SizedBox(height: 14),
+                          Text(
+                            c.judul,
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 72, fontWeight: FontWeight.w800, height: 1.1),
+                          ),
+                          const SizedBox(height: 28),
+                          Expanded(
+                            child: SingleChildScrollView(
+                              controller: _gulung,
+                              child: Text(
+                                c.isi ?? '',
+                                style: const TextStyle(fontSize: 38, height: 1.5, color: Warna.redup),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
+            const _Petunjuk([('◀ ▶', 'sebelum / sesudah'), ('▲ ▼', 'gulir'), ('Kembali', 'ke daftar')]),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Petunjuk extends StatelessWidget {
+  const _Petunjuk(this.isi);
+
+  final List<(String, String)> isi;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final (tombol, arti) in isi) ...[
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+            decoration: BoxDecoration(
+              border: Border.all(color: Warna.redup, width: 2),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Text(tombol, style: const TextStyle(fontSize: 20, color: Warna.redup)),
+          ),
+          const SizedBox(width: 10),
+          Text(arti, style: const TextStyle(fontSize: 24, color: Warna.redup)),
+          const SizedBox(width: 28),
+        ],
+      ],
+    );
+  }
+}

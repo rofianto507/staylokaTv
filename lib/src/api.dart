@@ -72,6 +72,24 @@ class ApiTv {
     }
   }
 
+  /// `data` mentah dari /konfigurasi; [versi] adalah versi yang sudah dipegang TV.
+  Future<Map<String, dynamic>> konfigurasi(String token, {int? versi}) => _kirim(
+    () => _klien.get(_alamat('konfigurasi', versi == null ? null : {'versi': '$versi'}), headers: _kepala(token)),
+  );
+
+  /// Isi berkas media. Alamatnya disusun sendiri dari [sha1], supaya token tidak terkirim ke tempat lain.
+  Future<List<int>> media(String token, String sha1) async {
+    final http.Response jawaban;
+    try {
+      jawaban = await _klien.get(_alamat('media/$sha1'), headers: _kepala(token)).timeout(const Duration(seconds: 60));
+    } on Exception {
+      throw JaringanPutus();
+    }
+    if (jawaban.statusCode == 401) throw TokenTidakSah();
+    if (jawaban.statusCode != 200) throw GalatServer('Gambar tidak bisa diambil (kode ${jawaban.statusCode}).');
+    return jawaban.bodyBytes;
+  }
+
   Future<Map<String, dynamic>> _kirim(Future<http.Response> Function() minta) async {
     final http.Response jawaban;
     try {

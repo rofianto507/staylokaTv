@@ -1,8 +1,11 @@
 import 'dart:convert';
+import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:stayloka_tv/src/api.dart';
+import 'package:stayloka_tv/src/gudang.dart';
 import 'package:stayloka_tv/src/model.dart';
 import 'package:stayloka_tv/src/pengendali.dart';
 import 'package:stayloka_tv/src/penyimpanan.dart';
@@ -45,16 +48,80 @@ class ServerTiruan {
       http.Response.bytes(utf8.encode(jsonEncode({'ok': false, 'galat': galat})), kode);
 
   static const menunggu = {'status_pasang': 'menunggu', 'kode_pasangan': 'K7M2QX'};
-  static Map<String, dynamic> terpasang([String layanan = 'aktif']) => {
+  static Map<String, dynamic> terpasang([String layanan = 'aktif', int versi = 0]) => {
     'status_pasang': 'terpasang',
     'properti': {'kode': 'HTL-UJI', 'nama': 'Hotel Uji Stayloka'},
     'kamar': {'nomor': '101'},
     'layanan': layanan,
-    'versi_terbit': 1,
+    'versi_terbit': versi,
   };
+
+  static final gambar = utf8.encode('isi-gambar-uji');
+  static final sidik = sha1.convert(gambar).toString();
+
+  /// Contoh `konfigurasi` skema 1.
+  static Map<String, dynamic> contohKonfigurasi({String kode = 'HTL-UJI', int jumlahKanal = 12}) => {
+    'skema': 1,
+    'properti': {'kode': kode, 'nama': 'Hotel Uji Stayloka', 'jenis': 'hotel'},
+    'branding': {
+      'warna_utama': '#0D2330',
+      'warna_aksen': '#E8B04B',
+      'zona_waktu': 'WIB',
+      'wifi_nama': 'Uji-Guest',
+      'wifi_sandi': 'sandi-tamu',
+      'logo': null,
+      'gambar_latar': {'sha1': sidik, 'url': '/diabaikan'},
+      'latar_jenis': 'gambar',
+      'latar_video': null,
+    },
+    'kamar': [],
+    'kanal': [
+      for (var i = 1; i <= jumlahKanal; i++)
+        {'id': i, 'nomor': i, 'nama': 'Kanal Nomor $i', 'sumber': 'hdmi', 'nilai': '1', 'logo': null},
+    ],
+    'kategori': [
+      {'id': 1, 'nama': 'Fasilitas'},
+      {'id': 2, 'nama': 'Restoran'},
+      {'id': 3, 'nama': 'Kosong'},
+    ],
+    'konten': [
+      for (final (id, kategori, judul, mulai, selesai) in [
+        (11, 1, 'Kolam Renang', null, null),
+        (12, 1, 'Spa', null, null),
+        (13, 1, 'Gym', null, null),
+        (14, 1, 'Ruang Anak', '2026-01-01', '2099-12-31'),
+        (15, 1, 'Sudah Lewat', null, '2020-01-01'),
+        (21, 2, 'Sarapan Pagi', null, null),
+        (31, 3, 'Belum Tayang', '2099-01-01', null),
+      ])
+        {
+          'id': id,
+          'kategori_id': kategori,
+          'judul': judul,
+          'isi': 'Keterangan $judul. ' * 40,
+          'gambar': null,
+          'tayang_mulai': mulai,
+          'tayang_selesai': selesai,
+        },
+    ],
+  };
+
+  /// TV terpasang dengan konten terbit versi [versi].
+  void terbit(int versi, {Map<String, dynamic>? konfigurasi}) {
+    jawab = (r) async {
+      if (r.url.path.endsWith('/konfigurasi')) {
+        return baik({'versi': versi, 'berubah': true, 'konfigurasi': konfigurasi ?? contohKonfigurasi()});
+      }
+      if (r.url.path.contains('/media/')) return http.Response.bytes(gambar, 200);
+      return baik(terpasang('aktif', versi));
+    };
+  }
+
+  late final Gudang gudang = Gudang(Directory.systemTemp.createTempSync('stayloka_uji'));
 
   Pengendali pengendali(SimpananMemori simpanan) => Pengendali(
     simpanan: simpanan,
+    gudang: gudang,
     model: 'TV Uji',
     buatApi: (s) => ApiTv(
       server: s.server,
