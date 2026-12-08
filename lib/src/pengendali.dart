@@ -9,7 +9,7 @@ import 'konfigurasi.dart';
 import 'model.dart';
 import 'penyimpanan.dart';
 
-const versiApp = '0.7.0';
+const versiApp = '0.8.0';
 
 enum Layar { memuat, pin, setelan, kode, terpasang, tidakTersedia, galat }
 

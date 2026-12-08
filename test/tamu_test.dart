@@ -3,8 +3,10 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import 'package:stayloka_tv/src/aplikasi.dart';
 import 'package:stayloka_tv/src/bahasa.dart';
+import 'package:stayloka_tv/src/berjalan.dart';
 import 'package:stayloka_tv/src/konfigurasi.dart';
 import 'package:stayloka_tv/src/model.dart';
 import 'package:stayloka_tv/src/pengendali.dart';
@@ -14,7 +16,12 @@ import 'package:stayloka_tv/src/sorot.dart';
 import 'tiruan.dart';
 
 void main() {
-  Future<Pengendali> buka(WidgetTester tester, {Size ukuran = const Size(960, 540), String bahasa = 'id'}) async {
+  Future<Pengendali> buka(
+    WidgetTester tester, {
+    Size ukuran = const Size(960, 540),
+    String bahasa = 'id',
+    void Function(Map<String, dynamic>)? ubah,
+  }) async {
     tester.view.physicalSize = ukuran;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -23,6 +30,7 @@ void main() {
     final konfigurasi = ServerTiruan.contohKonfigurasi();
     (konfigurasi['branding'] as Map)['gambar_latar'] = null;
     (konfigurasi['branding'] as Map)['bahasa'] = bahasa;
+    ubah?.call(konfigurasi);
     server.terbit(1, konfigurasi: konfigurasi);
     final simpanan = SimpananMemori()
       ..setelan = Setelan.bawaan
@@ -30,7 +38,13 @@ void main() {
     final p = server.pengendali(simpanan);
     await tester.pumpWidget(AplikasiStayloka(pengendali: p, jam: () => DateTime.utc(2026, 12, 8, 3, 5)));
     await tester.runAsync(p.mulai);
-    await tester.pumpAndSettle();
+    // Teks berjalan tidak pernah "selesai", jadi tidak ditunggu sampai diam
+    if ((konfigurasi['branding'] as Map)['teks_berjalan'] == null) {
+      await tester.pumpAndSettle();
+    } else {
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+    }
     return p;
   }
 
@@ -147,6 +161,52 @@ void main() {
     expect(Teks.english.salam('Horas, {nama_tamu}'), 'Horas, {nama_tamu}');
     expect(Teks.indonesia.salam(salamBawaan), salamBawaan);
     expect(Teks.dari(null), same(Teks.indonesia));
+  });
+
+  for (final denganFoto in [true, false]) {
+    testWidgets('detail: kode QR tampil untuk konten bertautan, ${denganFoto ? 'dengan' : 'tanpa'} foto', (tester) async {
+      final p = await buka(
+        tester,
+        ubah: (k) {
+          final kolam = (k['konten'] as List).first as Map;
+          kolam['tautan'] = 'https://wa.me/6281234567890';
+          if (denganFoto) kolam['gambar'] = {'sha1': ServerTiruan.sidik};
+        },
+      );
+      await tekan(tester, LogicalKeyboardKey.arrowDown);
+      await tekan(tester, LogicalKeyboardKey.select);
+      await tekan(tester, LogicalKeyboardKey.arrowRight);
+      await tekan(tester, LogicalKeyboardKey.select);
+      expect(find.byType(QrImageView), findsOneWidget);
+      expect(find.text('Pindai dengan ponsel Anda'), findsOneWidget);
+      expect(tester.getRect(find.byType(QrImageView)).bottom, lessThanOrEqualTo(540));
+      // Konten berikutnya tanpa tautan
+      await tekan(tester, LogicalKeyboardKey.arrowRight);
+      expect(find.byType(QrImageView), findsNothing);
+      await tutup(tester, p);
+    });
+  }
+
+  testWidgets('teks berjalan: bergerak ke kiri lalu mengulang', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Center(
+          child: SizedBox(width: 600, child: TeksBerjalan('Sarapan 06.00', gaya: TextStyle(fontSize: 32))),
+        ),
+      ),
+    );
+    double kiri() => tester.getTopLeft(find.text('Sarapan 06.00')).dx;
+    final awal = kiri();
+    await tester.pump(const Duration(seconds: 2));
+    expect(kiri(), closeTo(awal - 2 * lajuTeks, 2));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('beranda dengan teks berjalan muat di layar', (tester) async {
+    final p = await buka(tester, ubah: (k) => (k['branding'] as Map)['teks_berjalan'] = 'Pengumuman panjang. ' * 12);
+    expect(find.byType(TeksBerjalan), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tutup(tester, p);
   });
 
   testWidgets('remote: baris kanal bergeser, OK pada kanal tidak berpindah layar', (tester) async {

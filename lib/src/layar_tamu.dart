@@ -7,7 +7,9 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
+import 'berjalan.dart';
 import 'gudang.dart';
 import 'konfigurasi.dart';
 import 'logo.dart';
@@ -630,6 +632,18 @@ class _Beranda extends StatelessWidget {
             child: pesan == null ? null : Text(pesan!, style: const TextStyle(fontSize: 32, color: Colors.white)),
           ),
         ),
+        if (k.teksBerjalan != null) ...[
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 28),
+            decoration: BoxDecoration(color: _kartu, borderRadius: BorderRadius.circular(18)),
+            child: TeksBerjalan(
+              k.teksBerjalan!,
+              key: ValueKey(k.teksBerjalan),
+              gaya: const TextStyle(fontSize: 32, color: Colors.white),
+            ),
+          ),
+          const SizedBox(height: 22),
+        ],
         Row(
           children: [
             Expanded(
@@ -993,15 +1007,35 @@ class _DetailState extends State<_Detail> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   if (foto != null) ...[
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(26),
-                      child: Image.file(
-                        foto,
-                        width: 960,
-                        height: 540,
-                        fit: BoxFit.cover,
-                        cacheWidth: 1280,
-                        errorBuilder: (_, _, _) => const SizedBox(width: 960, height: 540),
+                    SizedBox(
+                      width: 960,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(26),
+                            child: Image.file(
+                              foto,
+                              width: 960,
+                              height: 540,
+                              fit: BoxFit.cover,
+                              cacheWidth: 1280,
+                              errorBuilder: (_, _, _) => const SizedBox(width: 960, height: 540),
+                            ),
+                          ),
+                          if (c.tautan != null)
+                            // Mengisi sisa tinggi di bawah foto; diperkecil bila layarnya pendek
+                            Expanded(
+                              child: Padding(
+                                padding: const EdgeInsets.only(top: 22),
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.topLeft,
+                                  child: _Qr(c.tautan!, widget.gaya.k.teks.pindaiQr),
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                     const SizedBox(width: 64),
@@ -1069,6 +1103,10 @@ class _DetailState extends State<_Detail> {
                                 ),
                               ),
                             ),
+                            if (foto == null && c.tautan != null) ...[
+                              const SizedBox(height: 22),
+                              _Qr(c.tautan!, widget.gaya.k.teks.pindaiQr),
+                            ],
                           ],
                         ),
                       ),
@@ -1085,6 +1123,39 @@ class _DetailState extends State<_Detail> {
             ]),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Kode QR di atas bidang putih (syarat agar bisa dipindai) beserta ajakannya.
+class _Qr extends StatelessWidget {
+  const _Qr(this.alamat, this.ajakan);
+
+  final String alamat;
+  final String ajakan;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(10, 10, 32, 10),
+      decoration: BoxDecoration(color: _kartu, borderRadius: BorderRadius.circular(22)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: QrImageView(
+              data: alamat,
+              size: 190,
+              padding: const EdgeInsets.all(14),
+              backgroundColor: Colors.white,
+              errorStateBuilder: (_, _) => const SizedBox.square(dimension: 190),
+            ),
+          ),
+          const SizedBox(width: 28),
+          Text(ajakan, style: const TextStyle(fontSize: 32, color: Colors.white)),
+        ],
       ),
     );
   }

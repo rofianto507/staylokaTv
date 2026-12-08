@@ -26,11 +26,14 @@ class Kanal {
 }
 
 class Konten {
-  const Konten({required this.id, required this.judul, this.isi, this.gambar, this.mulai, this.selesai});
+  const Konten({required this.id, required this.judul, this.isi, this.gambar, this.tautan, this.mulai, this.selesai});
   final int id;
   final String judul;
   final String? isi;
   final String? gambar;
+
+  /// Alamat untuk kode QR di halaman detail.
+  final String? tautan;
 
   /// Tanggal `yyyy-mm-dd` menurut zona waktu properti; null = tanpa batas.
   final String? mulai;
@@ -52,6 +55,7 @@ class Konfigurasi {
     required this.kodeProperti,
     required this.namaProperti,
     required this.alamat,
+    required this.teksBerjalan,
     required this.warnaUtama,
     required this.warnaAksen,
     required this.salamSambutan,
@@ -70,6 +74,7 @@ class Konfigurasi {
   final String kodeProperti;
   final String namaProperti;
   final String? alamat;
+  final String? teksBerjalan;
   final String? warnaUtama;
   final String? warnaAksen;
 
@@ -140,6 +145,7 @@ class Konfigurasi {
       kodeProperti: properti['kode'] as String,
       namaProperti: _teks(properti['nama']) ?? '',
       alamat: _teks(b['alamat']),
+      teksBerjalan: _teks(b['teks_berjalan']),
       warnaUtama: _teks(b['warna_utama']),
       warnaAksen: _teks(b['warna_aksen']),
       salamSambutan: _teks(b['salam_sambutan']) ?? salamBawaan,
@@ -174,6 +180,7 @@ class Konfigurasi {
                     judul: _teks(c['judul']) ?? '',
                     isi: _teks(c['isi']),
                     gambar: _sha1(c['gambar']),
+                    tautan: _teks(c['tautan']),
                     mulai: _teks(c['tayang_mulai']),
                     selesai: _teks(c['tayang_selesai']),
                   ),
