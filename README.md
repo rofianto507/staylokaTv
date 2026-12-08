@@ -6,7 +6,7 @@ Aplikasi Android TV untuk TV kamar. Servernya modul Odoo `stayloka`; kontrak API
 1. **Selesai:** setelan server, pendaftaran, kode pemasangan, pantau status, layanan tidak tersedia.
 2. **Selesai:** Beranda, Informasi Hotel (daftar dan detail), daftar Kanal TV, branding hotel, tampil tanpa jaringan.
 3. **Selesai:** detak dan perintah (`sambut`, `hapus_tamu`, `muat_ulang`), layar sambutan.
-4. Memutar kanal dan video latar.
+4. **Selesai:** memutar kanal, video latar, PIN setelan.
 
 ## Menjalankan
 ```
@@ -31,6 +31,16 @@ Tombol Kembali diabaikan di Beranda.
 Setelah terpasang TV memanggil `/detak` tiap 60 detik. Nama tamu hanya ada di memori selama sambutan tampil.
 `hapus_tamu` dilaporkan **gagal** bila ada kanal berjenis aplikasi: Android tidak mengizinkan aplikasi biasa
 menghapus data aplikasi lain, jadi front desk perlu keluar akun lewat TV.
+
+## Kanal
+| Sumber | Yang terjadi saat OK ditekan |
+|---|---|
+| `iptv` | Diputar penuh layar (http/https/HLS, udp, rtsp, rtmp; rtp dibaca sebagai udp). ▲▼ pindah kanal. |
+| `aplikasi` | Membuka aplikasi Android itu |
+| `hdmi` | Pindah ke input HDMI lewat Android TV Input Framework (tergantung TV) |
+| `tuner` | Membuka aplikasi siaran TV bawaan; nomor kanal dipilih di sana |
+
+PIN setelan diatur per hotel di CMS (**Branding → Keamanan TV**). Video latar bisa dimatikan di layar setelan.
 
 ## Brand
 Logo, warna, dan huruf mengikuti Brand Kit v1: `lib/src/logo.dart`, `lib/src/tema.dart`, `assets/fonts/` (Plus Jakarta Sans, OFL).
