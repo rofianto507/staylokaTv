@@ -1,0 +1,92 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import 'layar.dart';
+import 'layar_setelan.dart';
+import 'pengendali.dart';
+import 'tema.dart';
+
+/// Urutan tombol remote untuk membuka setelan dari layar mana saja (juga tombol Menu).
+/// Dipakai teknisi; tamu tidak melihat tombol apa pun di layar terpasang.
+const urutanSetelan = [
+  LogicalKeyboardKey.arrowUp,
+  LogicalKeyboardKey.arrowUp,
+  LogicalKeyboardKey.arrowDown,
+  LogicalKeyboardKey.arrowDown,
+  LogicalKeyboardKey.arrowLeft,
+  LogicalKeyboardKey.arrowRight,
+];
+
+class AplikasiStayloka extends StatefulWidget {
+  const AplikasiStayloka({super.key, required this.pengendali});
+
+  final Pengendali pengendali;
+
+  @override
+  State<AplikasiStayloka> createState() => _AplikasiStaylokaState();
+}
+
+class _AplikasiStaylokaState extends State<AplikasiStayloka> {
+  final _tekan = <LogicalKeyboardKey>[];
+
+  @override
+  void initState() {
+    super.initState();
+    HardwareKeyboard.instance.addHandler(_tombol);
+  }
+
+  @override
+  void dispose() {
+    HardwareKeyboard.instance.removeHandler(_tombol);
+    super.dispose();
+  }
+
+  bool _tombol(KeyEvent e) {
+    if (e is! KeyDownEvent || widget.pengendali.layar == Layar.setelan) return false;
+    _tekan.add(e.logicalKey);
+    if (_tekan.length > urutanSetelan.length) _tekan.removeAt(0);
+    final cocok =
+        _tekan.length == urutanSetelan.length &&
+        List.generate(urutanSetelan.length, (i) => _tekan[i] == urutanSetelan[i]).every((x) => x);
+    if (cocok || e.logicalKey == LogicalKeyboardKey.contextMenu) {
+      _tekan.clear();
+      widget.pengendali.bukaSetelan();
+      return true;
+    }
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Stayloka TV',
+      debugShowCheckedModeBanner: false,
+      theme: temaStayloka,
+      // Tombol OK remote Android TV dikirim sebagai "select"
+      shortcuts: {
+        ...WidgetsApp.defaultShortcuts,
+        const SingleActivator(LogicalKeyboardKey.select): const ActivateIntent(),
+      },
+      home: ListenableBuilder(listenable: widget.pengendali, builder: (context, _) => _layar()),
+    );
+  }
+
+  Widget _layar() {
+    final p = widget.pengendali;
+    return switch (p.layar) {
+      Layar.memuat => const LayarMemuat(),
+      Layar.setelan => LayarSetelan(
+        awal: p.setelan,
+        simpan: p.simpanSetelan,
+        batal: p.sudahDiatur ? p.tutupSetelan : null,
+      ),
+      Layar.kode => LayarKode(kode: p.kode ?? '', bukaSetelan: p.bukaSetelan),
+      Layar.terpasang => LayarTerpasang(
+        namaProperti: p.status?.namaProperti ?? '',
+        nomorKamar: p.status?.nomorKamar ?? '',
+      ),
+      Layar.tidakTersedia => LayarTidakTersedia(namaProperti: p.status?.namaProperti),
+      Layar.galat => LayarGalat(pesan: p.pesan ?? '', cobaLagi: p.putaran, bukaSetelan: p.bukaSetelan),
+    };
+  }
+}

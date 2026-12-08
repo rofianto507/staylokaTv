@@ -1,0 +1,93 @@
+enum StatusPasang { menunggu, terpasang, dilepas }
+
+/// Isi jawaban /status.
+class StatusTv {
+  const StatusTv({
+    required this.pasang,
+    this.kodePasangan,
+    this.namaProperti,
+    this.nomorKamar,
+    this.layanan,
+    this.versiTerbit = 0,
+  });
+
+  final StatusPasang pasang;
+  final String? kodePasangan;
+  final String? namaProperti;
+  final String? nomorKamar;
+  final String? layanan;
+  final int versiTerbit;
+
+  bool get layananAktif => layanan == 'aktif';
+
+  factory StatusTv.dariJson(Map<String, dynamic> j) {
+    final pasang = StatusPasang.values.asNameMap()[j['status_pasang']];
+    if (pasang == null) throw const FormatException('status_pasang tidak dikenal');
+    final properti = j['properti'], kamar = j['kamar'];
+    return StatusTv(
+      pasang: pasang,
+      kodePasangan: j['kode_pasangan'] as String?,
+      namaProperti: properti is Map ? properti['nama'] as String? : null,
+      nomorKamar: kamar is Map ? kamar['nomor']?.toString() : null,
+      layanan: j['layanan'] as String?,
+      versiTerbit: j['versi_terbit'] is int ? j['versi_terbit'] as int : 0,
+    );
+  }
+
+  /// Disimpan supaya TV yang menyala tanpa jaringan tetap tahu kamarnya.
+  Map<String, dynamic> keJson() => {
+    'status_pasang': pasang.name,
+    'properti': {'nama': namaProperti},
+    'kamar': {'nomor': nomorKamar},
+    'layanan': layanan,
+    'versi_terbit': versiTerbit,
+  };
+}
+
+/// Alamat server. Nama database hanya dipakai untuk server di jaringan lokal (uji coba): server di
+/// internet memilih database dari nama domainnya (stayloka.selstudio.id → stayloka).
+class Setelan {
+  const Setelan(this.server, [this.database = '']);
+
+  static const bawaan = Setelan('https://stayloka.selstudio.id');
+
+  final String server;
+
+  /// Kosong = tidak dikirim.
+  final String database;
+
+  /// Setelan tersimpan dari versi lama masih menyertakan database untuk server internet.
+  Setelan rapikan() => lokal(server) ? this : Setelan(server);
+
+  /// Merapikan alamat isian. Mengembalikan pesan galat bila tidak bisa dipakai.
+  /// http hanya boleh untuk jaringan lokal (uji coba), karena token TV ikut terkirim.
+  static ({Setelan? setelan, String? galat}) periksa(String server, String database) {
+    final uri = _urai(server);
+    if (uri == null) return (setelan: null, galat: 'Alamat server tidak benar.');
+    if (!lokal(server)) {
+      if (uri.scheme == 'http') return (setelan: null, galat: 'Alamat internet harus memakai https.');
+      return (setelan: Setelan(uri.origin), galat: null);
+    }
+    final db = database.trim();
+    if (db.isEmpty) return (setelan: null, galat: 'Nama database wajib diisi.');
+    return (setelan: Setelan(uri.origin, db), galat: null);
+  }
+
+  /// Benar untuk localhost dan alamat IP jaringan lokal.
+  static bool lokal(String server) {
+    final host = _urai(server)?.host;
+    if (host == null) return false;
+    if (host == 'localhost') return true;
+    final a = host.split('.').map(int.tryParse).toList();
+    if (a.length != 4 || a.contains(null)) return false;
+    return a[0] == 10 || a[0] == 127 || (a[0] == 192 && a[1] == 168) || (a[0] == 172 && a[1]! >= 16 && a[1]! <= 31);
+  }
+
+  static Uri? _urai(String server) {
+    var alamat = server.trim();
+    if (alamat.isNotEmpty && !alamat.contains('://')) alamat = 'https://$alamat';
+    final uri = Uri.tryParse(alamat);
+    if (uri == null || uri.host.isEmpty || (uri.scheme != 'https' && uri.scheme != 'http')) return null;
+    return uri;
+  }
+}
