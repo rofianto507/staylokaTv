@@ -930,6 +930,7 @@ class _Detail extends StatefulWidget {
 class _DetailState extends State<_Detail> {
   final _gulung = ScrollController();
   final _node = FocusNode();
+  bool _adaLanjutan = false; // masih ada teks di bawah yang belum terlihat
 
   @override
   void initState() {
@@ -953,6 +954,12 @@ class _DetailState extends State<_Detail> {
       duration: const Duration(milliseconds: 150),
       curve: Curves.easeOut,
     );
+  }
+
+  bool _ukur(ScrollMetrics ukuran) {
+    final ada = ukuran.extentAfter > 1;
+    if (ada != _adaLanjutan) setState(() => _adaLanjutan = ada);
+    return false;
   }
 
   void _keSamping(int arah) {
@@ -1001,8 +1008,6 @@ class _DetailState extends State<_Detail> {
                       constraints: const BoxConstraints(maxWidth: 1300),
                       // Bidang gelap: teks tetap terbaca di atas bagian foto latar yang terang
                       child: Container(
-                        // Sejajar dengan foto; teks panjang bergulir di dalamnya
-                        height: foto == null ? null : 540,
                         padding: const EdgeInsets.all(36),
                         decoration: BoxDecoration(color: _kartu, borderRadius: BorderRadius.circular(26)),
                         child: Column(
@@ -1020,15 +1025,43 @@ class _DetailState extends State<_Detail> {
                               c.judul,
                               maxLines: 3,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 72, fontWeight: FontWeight.w800, height: 1.1),
+                              style: const TextStyle(fontSize: 56, fontWeight: FontWeight.w800, height: 1.1),
                             ),
-                            const SizedBox(height: 28),
+                            const SizedBox(height: 24),
+                            // Teks panjang bergulir; garis gulir dan bagian bawah yang memudar menandai lanjutannya
                             Expanded(
-                              child: SingleChildScrollView(
-                                controller: _gulung,
-                                child: Text(
-                                  c.isi ?? '',
-                                  style: const TextStyle(fontSize: 38, height: 1.5, color: Warna.redup),
+                              child: NotificationListener<ScrollMetricsNotification>(
+                                onNotification: (n) => _ukur(n.metrics),
+                                child: NotificationListener<ScrollUpdateNotification>(
+                                  onNotification: (n) => _ukur(n.metrics),
+                                  child: RawScrollbar(
+                                    controller: _gulung,
+                                    thumbVisibility: true,
+                                    thickness: 8,
+                                    radius: const Radius.circular(4),
+                                    thumbColor: Colors.white54,
+                                    child: ShaderMask(
+                                      blendMode: BlendMode.dstIn,
+                                      shaderCallback: (kotak) => LinearGradient(
+                                        begin: Alignment.topCenter,
+                                        end: Alignment.bottomCenter,
+                                        colors: [
+                                          Colors.white,
+                                          Colors.white,
+                                          _adaLanjutan ? Colors.transparent : Colors.white,
+                                        ],
+                                        stops: const [0, 0.82, 1],
+                                      ).createShader(kotak),
+                                      child: SingleChildScrollView(
+                                        controller: _gulung,
+                                        padding: const EdgeInsets.only(right: 28),
+                                        child: Text(
+                                          c.isi ?? '',
+                                          style: const TextStyle(fontSize: 32, height: 1.5, color: Warna.redup),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),

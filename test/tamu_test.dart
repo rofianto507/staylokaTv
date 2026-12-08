@@ -113,6 +113,19 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('detail: teks panjang bergaris gulir dan bergulir dengan tombol bawah', (tester) async {
+    final p = await buka(tester);
+    await tekan(tester, LogicalKeyboardKey.arrowDown);
+    await tekan(tester, LogicalKeyboardKey.select);
+    await tekan(tester, LogicalKeyboardKey.arrowRight);
+    await tekan(tester, LogicalKeyboardKey.select);
+    final garis = tester.widget<RawScrollbar>(find.byType(RawScrollbar));
+    expect(garis.controller!.position.extentAfter, greaterThan(0));
+    await tekan(tester, LogicalKeyboardKey.arrowDown);
+    expect(garis.controller!.offset, greaterThan(0));
+    await tutup(tester, p);
+  });
+
   testWidgets('remote: baris kanal bergeser, OK pada kanal tidak berpindah layar', (tester) async {
     final p = await buka(tester);
     expect(fokus(tester), contains('Kanal Nomor 1'));
