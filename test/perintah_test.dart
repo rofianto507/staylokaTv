@@ -206,17 +206,15 @@ void main() {
     });
   }
 
-  testWidgets('layar sambutan pindah sendiri setelah 15 detik', (tester) async {
+  testWidgets('layar sambutan tetap tampil sampai OK ditekan', (tester) async {
     final s = ServerPerintah()..antre = [sambut];
     final pengendali = s.tiruan.pengendali(simpanan);
     await tester.pumpWidget(AplikasiStayloka(pengendali: pengendali));
     await tester.runAsync(pengendali.mulai);
     await tester.pump();
-    await tester.pump(const Duration(seconds: 14));
+    await tester.pump(const Duration(minutes: 30));
     expect(find.byType(LayarSambutan), findsOneWidget);
-    await tester.pump(const Duration(seconds: 2));
-    expect(find.byType(LayarSambutan), findsNothing);
-    expect(pengendali.sambutan, isNull);
+    expect(pengendali.sambutan, isNotNull);
     await tester.pumpWidget(const SizedBox());
     pengendali.dispose();
   });

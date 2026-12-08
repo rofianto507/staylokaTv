@@ -336,7 +336,7 @@ class _Wifi extends StatelessWidget {
   }
 }
 
-/// Sambutan sesudah check-in. Pindah sendiri ke Beranda setelah [lama], atau saat OK ditekan.
+/// Sambutan sesudah check-in. Tetap tampil sampai tamu menekan OK: tamu bisa baru tiba lama kemudian.
 class LayarSambutan extends StatefulWidget {
   const LayarSambutan({
     super.key,
@@ -348,8 +348,6 @@ class LayarSambutan extends StatefulWidget {
     this.jam = DateTime.now,
     this.video = true,
   });
-
-  static const lama = Duration(seconds: 15);
 
   final Konfigurasi konfigurasi;
   final Gudang gudang;
@@ -364,17 +362,18 @@ class LayarSambutan extends StatefulWidget {
 }
 
 class _LayarSambutanState extends State<LayarSambutan> {
-  late final Timer _pindah;
+  late final Timer _detik;
 
   @override
   void initState() {
     super.initState();
-    _pindah = Timer(LayarSambutan.lama, widget.mulai);
+    // Jam tetap berjalan selama sambutan menunggu tamu
+    _detik = Timer.periodic(const Duration(seconds: 10), (_) => setState(() {}));
   }
 
   @override
   void dispose() {
-    _pindah.cancel();
+    _detik.cancel();
     super.dispose();
   }
 
