@@ -5,9 +5,11 @@ import android.content.Intent
 import android.media.tv.TvContract
 import android.media.tv.TvInputInfo
 import android.media.tv.TvInputManager
+import android.net.Uri
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -41,6 +43,9 @@ class MainActivity : FlutterActivity() {
         false
     }
 
+    private fun bolehOtomatis(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || Settings.canDrawOverlays(this)
+
     private fun bukaAplikasi(paket: String): Boolean {
         val intent = packageManager.getLeanbackLaunchIntentForPackage(paket)
             ?: packageManager.getLaunchIntentForPackage(paket)
@@ -66,6 +71,11 @@ class MainActivity : FlutterActivity() {
                 when (call.method) {
                     "model" -> result.success("${Build.MANUFACTURER} ${Build.MODEL}")
                     "folder" -> result.success(filesDir.absolutePath)
+                    "bolehOtomatis" -> result.success(bolehOtomatis())
+                    // Layar izin Android; false bila TV tidak menyediakannya
+                    "mintaOtomatis" -> result.success(
+                        mulai(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))),
+                    )
                     "bukaAplikasi" -> result.success(bukaAplikasi(call.arguments as String))
                     "bukaHdmi" -> result.success(bukaHdmi(call.arguments as Int))
                     // Membuka aplikasi siaran TV bawaan; nomor kanal dipilih di sana

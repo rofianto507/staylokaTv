@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import 'logo.dart';
 import 'model.dart';
+import 'perangkat.dart';
 import 'tema.dart';
 
 class LayarSetelan extends StatefulWidget {
@@ -13,7 +14,10 @@ class LayarSetelan extends StatefulWidget {
     this.batal,
     this.video = true,
     this.ubahVideo,
+    this.perangkat = const Perangkat(),
   });
+
+  final Perangkat perangkat;
 
   final Setelan awal;
   final ValueChanged<Setelan> simpan;
@@ -31,9 +35,30 @@ class _LayarSetelanState extends State<LayarSetelan> {
   late final _server = TextEditingController(text: widget.awal.server);
   late final _database = TextEditingController(text: widget.awal.database.isEmpty ? 'stayloka' : widget.awal.database);
   String? _galat;
+  bool _otomatis = false;
+  // Izin diubah di layar Android, jadi diperiksa lagi saat kembali ke aplikasi
+  late final AppLifecycleListener _kembali;
+
+  @override
+  void initState() {
+    super.initState();
+    _kembali = AppLifecycleListener(onResume: _periksaOtomatis);
+    _periksaOtomatis();
+  }
+
+  Future<void> _periksaOtomatis() async {
+    final boleh = await widget.perangkat.bolehOtomatis();
+    if (mounted) setState(() => _otomatis = boleh);
+  }
+
+  Future<void> _aturOtomatis() async {
+    final terbuka = await widget.perangkat.mintaOtomatis();
+    if (mounted) setState(() => _galat = terbuka ? null : 'TV ini tidak menyediakan layar izin. Aktifkan lewat komputer.');
+  }
 
   @override
   void dispose() {
+    _kembali.dispose();
     _server.dispose();
     _database.dispose();
     super.dispose();
@@ -108,6 +133,8 @@ class _LayarSetelanState extends State<LayarSetelan> {
                             onPressed: () => widget.ubahVideo!(!widget.video),
                           ),
                         ],
+                        const SizedBox(height: 20),
+                        TombolTv(label: 'Buka otomatis: ${_otomatis ? 'Nyala' : 'Mati'}', onPressed: _aturOtomatis),
                       ],
                     ),
                   ),

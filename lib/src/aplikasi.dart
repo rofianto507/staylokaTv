@@ -96,6 +96,7 @@ class _AplikasiStaylokaState extends State<AplikasiStayloka> {
         simpan: p.simpanSetelan,
         video: p.videoAktif,
         ubahVideo: p.ubahVideo,
+        perangkat: widget.perangkat,
         batal: p.sudahDiatur ? p.tutupSetelan : null,
       ),
       Layar.kode => LayarKode(kode: p.kode ?? '', bukaSetelan: p.bukaSetelan),

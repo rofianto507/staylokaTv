@@ -9,8 +9,22 @@ import 'package:stayloka_tv/src/model.dart';
 import 'package:stayloka_tv/src/pengendali.dart';
 import 'package:stayloka_tv/src/perangkat.dart';
 import 'package:stayloka_tv/src/video.dart';
+import 'package:stayloka_tv/src/layar_setelan.dart';
 
 import 'tiruan.dart';
+
+class PerangkatIzin extends Perangkat {
+  bool boleh = false;
+  int diminta = 0;
+
+  @override
+  Future<bool> bolehOtomatis() async => boleh;
+  @override
+  Future<bool> mintaOtomatis() async {
+    diminta++;
+    return false;
+  }
+}
 
 class PerangkatTiruan extends Perangkat {
   PerangkatTiruan({this.berhasil = true});
@@ -53,6 +67,29 @@ ServerTiruan serverBerpin({String? pin = '246810'}) {
 }
 
 void main() {
+  testWidgets('setelan: tombol buka otomatis mengikuti izin Android', (tester) async {
+    tester.view.physicalSize = const Size(960, 540);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final tv = PerangkatIzin();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LayarSetelan(awal: Setelan.bawaan, simpan: (_) {}, ubahVideo: (_) {}, perangkat: tv),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Buka otomatis: Mati'));
+    await tester.pumpAndSettle();
+    expect(tv.diminta, 1);
+    expect(find.text('TV ini tidak menyediakan layar izin. Aktifkan lewat komputer.'), findsOneWidget);
+    // Teknisi memberi izin, lalu kembali ke aplikasi
+    tv.boleh = true;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(find.text('Buka otomatis: Nyala'), findsOneWidget);
+  });
+
   late SimpananMemori simpanan;
   setUp(() {
     simpanan = SimpananMemori()

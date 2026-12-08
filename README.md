@@ -22,6 +22,16 @@ Tepat setelah aplikasi dibuka, Android bisa menelan tekanan panah pertama; ulang
 Setelan hanya berisi alamat server. Kolom database muncul untuk alamat jaringan lokal saja
 (server internet memilih database dari domainnya).
 
+## Buka otomatis saat TV menyala
+Sekali per TV: buka Setelan → **Buka otomatis** → beri izin "tampil di atas aplikasi lain" (Android 10+
+mensyaratkannya; aplikasi tidak menggambar apa pun di atas aplikasi lain). Bila TV tidak menyediakan layar
+izinnya, aktifkan lewat komputer:
+```
+adb shell appops set id.stayloka.tv SYSTEM_ALERT_WINDOW allow
+```
+Buka aplikasinya minimal sekali sesudah dipasang; Android tidak menjalankan aplikasi yang belum pernah dibuka.
+Tombol Home tetap keluar ke beranda Android.
+
 ## Konten
 Konfigurasi diambil bila `versi_terbit` berubah, disimpan bersama gambarnya di folder pribadi aplikasi
 (`lib/src/gudang.dart`), dan dihapus saat TV dilepas atau server diganti.

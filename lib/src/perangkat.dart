@@ -19,6 +19,12 @@ class Perangkat {
     }
   }
 
+  /// Apakah aplikasi boleh membuka dirinya sesudah TV menyala.
+  Future<bool> bolehOtomatis() => _panggil('bolehOtomatis');
+
+  /// Membuka layar izin Android. False bila TV tidak menyediakannya.
+  Future<bool> mintaOtomatis() => _panggil('mintaOtomatis');
+
   Future<bool> bukaAplikasi(String paket) => _panggil('bukaAplikasi', paket);
   Future<bool> bukaHdmi(int nomor) => _panggil('bukaHdmi', nomor);
   Future<bool> bukaTuner() => _panggil('bukaTuner');
