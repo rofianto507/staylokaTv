@@ -46,12 +46,14 @@ class _AplikasiStaylokaState extends State<AplikasiStayloka> {
   void initState() {
     super.initState();
     HardwareKeyboard.instance.addHandler(_tombol);
+    widget.perangkat.dengarHome(widget.pengendali.tombolHome);
     _hidup = AppLifecycleListener(onResume: widget.pengendali.bangun);
   }
 
   @override
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_tombol);
+    widget.perangkat.dengarHome(null);
     _hidup.dispose();
     super.dispose();
   }

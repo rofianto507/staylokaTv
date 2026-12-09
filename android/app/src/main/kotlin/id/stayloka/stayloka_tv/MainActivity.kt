@@ -23,6 +23,13 @@ class MainActivity : FlutterActivity() {
     }
 
     private var multicast: WifiManager.MulticastLock? = null
+    private var saluran: MethodChannel? = null
+
+    // Tombol Home ditekan saat Stayloka menjadi layar Home: Android mengirimnya ke aplikasi yang sudah jalan
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.hasCategory(Intent.CATEGORY_HOME)) saluran?.invokeMethod("tombolHome", null)
+    }
 
     // Tanpa kunci ini banyak perangkat membuang paket multicast yang datang lewat Wi-Fi
     override fun onResume() {
@@ -66,8 +73,8 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "stayloka/perangkat")
-            .setMethodCallHandler { call, result ->
+        saluran = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "stayloka/perangkat")
+        saluran!!.setMethodCallHandler { call, result ->
                 when (call.method) {
                     "model" -> result.success("${Build.MANUFACTURER} ${Build.MODEL}")
                     "folder" -> result.success(filesDir.absolutePath)

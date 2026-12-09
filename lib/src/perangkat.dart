@@ -19,6 +19,17 @@ class Perangkat {
     }
   }
 
+  /// Memanggil [aksi] saat tombol Home ditekan (hanya bila Stayloka menjadi layar Home). Null = berhenti.
+  void dengarHome(void Function()? aksi) {
+    _saluran.setMethodCallHandler(
+      aksi == null
+          ? null
+          : (panggilan) async {
+              if (panggilan.method == 'tombolHome') aksi();
+            },
+    );
+  }
+
   /// Apakah aplikasi boleh membuka dirinya sesudah TV menyala.
   Future<bool> bolehOtomatis() => _panggil('bolehOtomatis');
 

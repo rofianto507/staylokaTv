@@ -9,7 +9,7 @@ import 'konfigurasi.dart';
 import 'model.dart';
 import 'penyimpanan.dart';
 
-const versiApp = '0.8.6';
+const versiApp = '0.8.7';
 
 enum Layar { memuat, pin, setelan, kode, terpasang, tidakTersedia, galat }
 
@@ -175,6 +175,15 @@ class Pengendali extends ChangeNotifier {
     videoAktif = aktif;
     _tampil(layar);
     await simpanan.simpanVideoAktif(aktif);
+  }
+
+  /// Tombol Home menutup PIN dan Setelan, supaya tidak tertinggal terbuka di kamar tamu.
+  void tombolHome() {
+    if (layar == Layar.pin) {
+      tutupPin();
+    } else if (layar == Layar.setelan) {
+      unawaited(tutupSetelan());
+    }
   }
 
   void _masukSetelan() {

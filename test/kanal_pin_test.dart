@@ -269,6 +269,36 @@ void main() {
     });
   }
 
+  testWidgets('tombol Home menutup layar PIN dan Setelan', (tester) async {
+    final (p, _) = await buka(tester);
+    Future<void> home() async {
+      await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+        'stayloka/perangkat',
+        const StandardMethodCodec().encodeMethodCall(const MethodCall('tombolHome')),
+        (_) {},
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await tekan(tester, LogicalKeyboardKey.contextMenu);
+    expect(find.byType(LayarPin), findsOneWidget);
+    await home();
+    expect(p.layar, Layar.terpasang);
+
+    await tekan(tester, LogicalKeyboardKey.contextMenu);
+    expect(p.periksaPin('246810'), isTrue);
+    await tester.pumpAndSettle();
+    expect(find.text('Setelan server'), findsOneWidget);
+    await home();
+    expect(find.text('Setelan server'), findsNothing);
+    expect(p.layar, Layar.terpasang);
+
+    // Di luar layar itu tombol Home tidak mengubah apa pun
+    await home();
+    expect(p.layar, Layar.terpasang);
+    await tutup(tester, p);
+  });
+
   testWidgets('layar PIN yang ditinggal kembali sendiri', (tester) async {
     final (p, _) = await buka(tester);
     await tekan(tester, LogicalKeyboardKey.contextMenu);
