@@ -456,6 +456,126 @@ class _LayarSambutanState extends State<LayarSambutan> {
   }
 }
 
+/// Pesan dari resepsionis. Tetap tampil sampai tamu menekan OK: tamu bisa sedang di luar kamar.
+class LayarPesan extends StatefulWidget {
+  const LayarPesan({
+    super.key,
+    required this.konfigurasi,
+    required this.gudang,
+    required this.nomorKamar,
+    required this.pesan,
+    required this.tutup,
+    this.jam = DateTime.now,
+    this.video = true,
+  });
+
+  final Konfigurasi konfigurasi;
+  final Gudang gudang;
+  final String nomorKamar;
+  final String pesan;
+  final VoidCallback tutup;
+  final DateTime Function() jam;
+  final bool video;
+
+  @override
+  State<LayarPesan> createState() => _LayarPesanState();
+}
+
+class _LayarPesanState extends State<LayarPesan> {
+  late final Timer _detik;
+
+  @override
+  void initState() {
+    super.initState();
+    // Jam tetap berjalan selama pesan menunggu tamu
+    _detik = Timer.periodic(const Duration(seconds: 10), (_) => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _detik.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final gaya = _Gaya(widget.konfigurasi, widget.gudang, video: widget.video);
+    final waktu = widget.konfigurasi.waktuSetempat(widget.jam());
+    final teks = widget.konfigurasi.teks;
+    return PopScope(
+      canPop: false,
+      child: _Panggung(
+        gaya: gaya,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _PitaAtas(
+              gaya: gaya,
+              judul: widget.konfigurasi.namaProperti,
+              alamat: widget.konfigurasi.alamat,
+              jam: teks.jam(waktu),
+              keterangan: teks.tanggal(waktu),
+            ),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 30),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      teks.pesanResepsionis.toUpperCase(),
+                      style: const TextStyle(fontSize: 34, letterSpacing: 5, color: _penanda),
+                    ),
+                    const SizedBox(height: 22),
+                    // Pesan panjang diperkecil sampai muat, tidak dipotong
+                    Flexible(
+                      child: LayoutBuilder(
+                        builder: (context, batas) => FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.topLeft,
+                          child: SizedBox(
+                            width: batas.maxWidth,
+                            child: Text(
+                              widget.pesan,
+                              style: const TextStyle(fontSize: 64, fontWeight: FontWeight.w700, height: 1.25),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Row(
+              children: [
+                Sorot(
+                  awal: true,
+                  sudut: 18,
+                  onTap: widget.tutup,
+                  child: Container(
+                    color: gaya.aksen,
+                    padding: const EdgeInsets.symmetric(horizontal: 56, vertical: 20),
+                    child: Text(
+                      teks.ok,
+                      style: TextStyle(fontSize: 34, fontWeight: FontWeight.w700, color: gaya.diAksen),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 30),
+                Expanded(
+                  child: Align(alignment: Alignment.centerLeft, child: _Wifi(gaya)),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _PitaAtas extends StatelessWidget {
   const _PitaAtas({required this.gaya, required this.judul, required this.jam, required this.keterangan, this.alamat});
 

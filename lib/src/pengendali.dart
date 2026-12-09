@@ -9,7 +9,7 @@ import 'konfigurasi.dart';
 import 'model.dart';
 import 'penyimpanan.dart';
 
-const versiApp = '0.8.7';
+const versiApp = '0.9.0';
 
 enum Layar { memuat, pin, setelan, kode, terpasang, tidakTersedia, galat }
 
@@ -20,6 +20,13 @@ class Sambutan {
   const Sambutan(this.namaTamu, this.inapId);
   final String namaTamu;
   final Object? inapId;
+}
+
+/// Pesan dari resepsionis yang menunggu dibaca. Hanya di memori, seperti sambutan.
+class PesanTamu {
+  const PesanTamu(this.id, this.teks);
+  final int id;
+  final String teks;
 }
 
 bool _selaluAktif() => true;
@@ -62,6 +69,9 @@ class Pengendali extends ChangeNotifier {
   int versiKonten = 0;
 
   Sambutan? sambutan;
+
+  /// Pesan resepsionis yang belum ditutup tamu; yang pertama tampil.
+  final List<PesanTamu> pesanTamu = [];
 
   bool videoAktif = true;
 
@@ -126,6 +136,12 @@ class Pengendali extends ChangeNotifier {
   void tutupSambutan() {
     if (sambutan == null) return;
     sambutan = null;
+    _tampil(layar);
+  }
+
+  void tutupPesan() {
+    if (pesanTamu.isEmpty) return;
+    pesanTamu.removeAt(0);
     _tampil(layar);
   }
 
@@ -384,8 +400,18 @@ class Pengendali extends ChangeNotifier {
         _tampil(layar);
         return const HasilPerintah(true);
 
+      case 'pesan':
+        final teks = c.isi['teks'];
+        if (teks is! String || teks.trim().isEmpty) return const HasilPerintah(false, 'Isi pesan kosong.');
+        if (!s.layananAktif || !layarAktif()) return null;
+        pesanTamu.add(PesanTamu(c.id, teks.trim()));
+        _tampil(layar);
+        return const HasilPerintah(true);
+
       case 'hapus_tamu':
         if (sambutan?.inapId == c.isi['inap_id']) sambutan = null;
+        // Pesan untuk tamu yang sudah check-out tidak boleh terbaca tamu berikutnya
+        pesanTamu.clear();
         sesi++;
         _tampil(layar);
         // Daftar kanal belum diketahui: belum bisa memastikan ada tidaknya aplikasi lain
@@ -418,6 +444,7 @@ class Pengendali extends ChangeNotifier {
     status = null;
     kode = null;
     sambutan = null;
+    pesanTamu.clear();
     await _lupakanKonten();
   }
 
@@ -451,7 +478,10 @@ class Pengendali extends ChangeNotifier {
       _tampil(Layar.kode);
     } else {
       kode = null;
-      if (!baru.layananAktif) sambutan = null;
+      if (!baru.layananAktif) {
+        sambutan = null;
+        pesanTamu.clear();
+      }
       _tampil(baru.layananAktif ? Layar.terpasang : Layar.tidakTersedia);
     }
   }

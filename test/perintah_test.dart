@@ -22,6 +22,11 @@ const hapus = {
   'isi': {'inap_id': 17},
 };
 const muatUlang = {'id': 43, 'jenis': 'muat_ulang', 'isi': <String, dynamic>{}};
+const pesanResepsionis = {
+  'id': 51,
+  'jenis': 'pesan',
+  'isi': {'pesan_id': 9, 'teks': 'Tamu menunggu di lobi.', 'kamar': '101'},
+};
 
 /// Server tiruan yang menyimpan antrean perintah sampai dilaporkan.
 class ServerPerintah {
@@ -162,6 +167,88 @@ void main() {
     expect(p!.sambutan, isNull);
   });
 
+  test('pesan: tampil, dilaporkan, teks tidak ditulis ke penyimpanan', () async {
+    final s = ServerPerintah()..antre = [pesanResepsionis];
+    await nyala(s);
+    expect(p!.pesanTamu.single.teks, 'Tamu menunggu di lobi.');
+    expect(s.laporan.single.$1, 51);
+    expect(s.laporan.single.$2, {'berhasil': true});
+    expect(simpanan.perintah[51]!.pesan, isNull);
+    expect(jsonEncode(simpanan.status!.keJson()), isNot(contains('lobi')));
+    expect(s.tiruan.gudang.folder.listSync(recursive: true).map((f) => f.path).join(), isNot(contains('lobi')));
+  });
+
+  test('pesan: tidak ditampilkan dua kali walau laporan tidak sampai', () async {
+    final s = ServerPerintah()
+      ..antre = [pesanResepsionis]
+      ..laporanPutus = true;
+    await nyala(s);
+    expect(p!.pesanTamu, hasLength(1));
+    p!.tutupPesan();
+    s.laporanPutus = false;
+    await p!.putaran();
+    expect(p!.pesanTamu, isEmpty, reason: 'pesan yang sudah ditutup tidak muncul lagi');
+    expect(s.laporan.single.$1, 51);
+  });
+
+  test('pesan beruntun: tampil satu per satu sesuai urutan', () async {
+    final s = ServerPerintah()
+      ..antre = [
+        pesanResepsionis,
+        {
+          'id': 52,
+          'jenis': 'pesan',
+          'isi': {'teks': 'Pesan kedua.'},
+        },
+      ];
+    await nyala(s);
+    expect(p!.pesanTamu.map((e) => e.teks), ['Tamu menunggu di lobi.', 'Pesan kedua.']);
+    p!.tutupPesan();
+    expect(p!.pesanTamu.single.teks, 'Pesan kedua.');
+  });
+
+  test('pesan kosong dilaporkan gagal', () async {
+    final s = ServerPerintah()
+      ..antre = [
+        {
+          'id': 53,
+          'jenis': 'pesan',
+          'isi': {'teks': '   '},
+        },
+      ];
+    await nyala(s);
+    expect(p!.pesanTamu, isEmpty);
+    expect(s.laporan.single.$2['berhasil'], isFalse);
+  });
+
+  test('TV siaga: pesan ditunda sampai layar aktif', () async {
+    final s = ServerPerintah()..antre = [pesanResepsionis];
+    var aktif = false;
+    p = s.tiruan.pengendali(simpanan, layarAktif: () => aktif);
+    await p!.mulai();
+    expect(p!.pesanTamu, isEmpty);
+    expect(s.laporan, isEmpty);
+    aktif = true;
+    await p!.bangun();
+    expect(p!.pesanTamu, hasLength(1));
+  });
+
+  test('layanan ditangguhkan: pesan ditunda dan tidak tampil', () async {
+    final s = ServerPerintah(layanan: 'ditangguhkan')..antre = [pesanResepsionis];
+    await nyala(s);
+    expect(p!.pesanTamu, isEmpty);
+    expect(s.laporan, isEmpty);
+  });
+
+  test('hapus_tamu menghapus pesan yang belum dibaca', () async {
+    final s = ServerPerintah()..antre = [pesanResepsionis];
+    await nyala(s);
+    expect(p!.pesanTamu, isNotEmpty);
+    s.antre = [hapus];
+    await p!.putaran();
+    expect(p!.pesanTamu, isEmpty);
+  });
+
   test('muat_ulang mengambil ulang konfigurasi tanpa versi', () async {
     final s = ServerPerintah();
     await nyala(s);
@@ -205,6 +292,56 @@ void main() {
       pengendali.dispose();
     });
   }
+
+  for (final ukuran in const [Size(960, 540), Size(1280, 720), Size(1920, 1080)]) {
+    testWidgets('layar pesan ${ukuran.width.toInt()}x${ukuran.height.toInt()}: 300 karakter muat, OK menutup', (
+      tester,
+    ) async {
+      tester.view.physicalSize = ukuran;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final panjang = List.filled(30, 'Mohon maaf').join(' ').substring(0, 300);
+      final s = ServerPerintah()
+        ..antre = [
+          {
+            'id': 54,
+            'jenis': 'pesan',
+            'isi': {'teks': panjang},
+          },
+        ];
+      final pengendali = s.tiruan.pengendali(simpanan);
+      await tester.pumpWidget(AplikasiStayloka(pengendali: pengendali));
+      await tester.runAsync(pengendali.mulai);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byType(LayarPesan), findsOneWidget);
+      expect(find.text(panjang), findsOneWidget);
+      expect(find.text('PESAN DARI RESEPSIONIS'), findsOneWidget);
+      expect(tester.takeException(), isNull, reason: 'tidak ada overflow');
+
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      expect(find.byType(LayarPesan), findsOneWidget, reason: 'Kembali diabaikan');
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pumpAndSettle();
+      expect(find.byType(LayarPesan), findsNothing);
+      expect(find.text('Kanal TV'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      pengendali.dispose();
+    });
+  }
+
+  testWidgets('layar pesan tetap tampil sampai OK ditekan', (tester) async {
+    final s = ServerPerintah()..antre = [pesanResepsionis];
+    final pengendali = s.tiruan.pengendali(simpanan);
+    await tester.pumpWidget(AplikasiStayloka(pengendali: pengendali));
+    await tester.runAsync(pengendali.mulai);
+    await tester.pump();
+    await tester.pump(const Duration(minutes: 30));
+    expect(find.byType(LayarPesan), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    pengendali.dispose();
+  });
 
   testWidgets('layar sambutan tetap tampil sampai OK ditekan', (tester) async {
     final s = ServerPerintah()..antre = [sambut];

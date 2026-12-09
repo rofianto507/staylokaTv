@@ -112,6 +112,16 @@ class _AplikasiStaylokaState extends State<AplikasiStayloka> {
         video: p.videoAktif,
         jam: widget.jam,
       ),
+      Layar.terpasang when p.pesanTamu.isNotEmpty => LayarPesan(
+        key: ValueKey(p.pesanTamu.first.id),
+        konfigurasi: p.konfigurasi ?? Konfigurasi.polos(p.status?.kodeProperti, p.status?.namaProperti),
+        gudang: p.gudang,
+        nomorKamar: p.status?.nomorKamar ?? '',
+        pesan: p.pesanTamu.first.teks,
+        tutup: p.tutupPesan,
+        video: p.videoAktif,
+        jam: widget.jam,
+      ),
       Layar.terpasang when p.konfigurasi != null => LayarTamu(
         key: ValueKey(p.sesi),
         video: p.videoAktif,

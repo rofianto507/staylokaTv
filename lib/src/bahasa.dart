@@ -22,6 +22,8 @@ class Teks {
   String kamar(String nomor) => _p('Kamar $nomor', 'Room $nomor');
   String jumlahInformasi(int n) => _p('$n informasi', n == 1 ? '1 item' : '$n items');
   String get mulai => _p('Mulai', 'Start');
+  String get pesanResepsionis => _p('Pesan dari Resepsionis', 'Message from the Front Desk');
+  String get ok => 'OK';
   String get pindaiQr => _p('Pindai dengan ponsel Anda', 'Scan with your phone');
 
   // Petunjuk tombol remote
