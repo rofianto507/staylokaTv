@@ -25,14 +25,28 @@ class VideoLatar extends StatefulWidget {
 
 class _VideoLatarState extends State<VideoLatar> {
   VideoPlayerController? _video;
+  // Naik setiap kali video dinyalakan atau dilepas, untuk membatalkan penyiapan yang sudah usang
+  int _giliran = 0;
+  // Selama tertutup aplikasi lain, pemutar dilepas: TV ber-RAM kecil membutuhkan memori dan dekodernya
+  late final AppLifecycleListener _daur;
 
   @override
   void initState() {
     super.initState();
+    _daur = AppLifecycleListener(onHide: _lepas, onShow: _mulai);
     _mulai();
   }
 
+  void _lepas() {
+    _giliran++;
+    final video = _video;
+    if (video == null) return;
+    setState(() => _video = null);
+    unawaited(video.dispose().catchError((_) {}));
+  }
+
   Future<void> _mulai() async {
+    final giliran = ++_giliran;
     final video = VideoPlayerController.file(
       widget.berkas,
       videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
@@ -48,7 +62,7 @@ class _VideoLatarState extends State<VideoLatar> {
       unawaited(video.dispose().catchError((_) {}));
       return;
     }
-    if (!mounted) {
+    if (!mounted || giliran != _giliran) {
       await video.dispose();
       return;
     }
@@ -57,6 +71,7 @@ class _VideoLatarState extends State<VideoLatar> {
 
   @override
   void dispose() {
+    _daur.dispose();
     _video?.dispose();
     super.dispose();
   }
