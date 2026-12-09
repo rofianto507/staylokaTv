@@ -30,12 +30,15 @@ const pesanResepsionis = {
 
 /// Server tiruan yang menyimpan antrean perintah sampai dilaporkan.
 class ServerPerintah {
-  ServerPerintah({this.aplikasi = false, this.layanan = 'aktif'}) {
+  ServerPerintah({this.aplikasi = false, this.layanan = 'aktif', this.kanalAplikasi}) {
     tiruan.jawab = jawab;
   }
 
   final tiruan = ServerTiruan();
   final bool aplikasi;
+
+  /// Kanal aplikasi tambahan (menggantikan YouTube bawaan `aplikasi`), mis. dengan `simpan_akun`.
+  final List<Map<String, dynamic>>? kanalAplikasi;
   String layanan;
   List<Map<String, dynamic>> antre = [];
   final laporan = <(int, Map<String, dynamic>)>[];
@@ -57,6 +60,7 @@ class ServerPerintah {
       if (aplikasi) {
         (k['kanal'] as List).add({'id': 99, 'nomor': 99, 'nama': 'YouTube', 'sumber': 'aplikasi', 'nilai': 'x'});
       }
+      if (kanalAplikasi != null) (k['kanal'] as List).addAll(kanalAplikasi!);
       return ServerTiruan.baik({'versi': 1, 'berubah': true, 'konfigurasi': k});
     }
     final status = ServerTiruan.terpasang(layanan, 1);
@@ -153,6 +157,29 @@ void main() {
     await nyala(s);
     expect(s.laporan.single.$2['berhasil'], isFalse);
     expect(s.laporan.single.$2['pesan'], contains('YouTube'));
+  });
+
+  test('hapus_tamu: aplikasi yang tidak menyimpan akun tamu tidak menyebabkan gagal', () async {
+    final s = ServerPerintah(
+      kanalAplikasi: [
+        {'id': 90, 'nomor': 90, 'nama': 'Info Hotel', 'sumber': 'aplikasi', 'nilai': 'x', 'simpan_akun': false},
+      ],
+    )..antre = [hapus];
+    await nyala(s);
+    expect(s.laporan.single.$2, {'berhasil': true});
+  });
+
+  test('hapus_tamu: hanya aplikasi yang menyimpan akun disebut di laporan gagal', () async {
+    final s = ServerPerintah(
+      kanalAplikasi: [
+        {'id': 90, 'nomor': 90, 'nama': 'Info Hotel', 'sumber': 'aplikasi', 'nilai': 'x', 'simpan_akun': false},
+        {'id': 91, 'nomor': 91, 'nama': 'Netflix', 'sumber': 'aplikasi', 'nilai': 'y'},
+      ],
+    )..antre = [hapus];
+    await nyala(s);
+    expect(s.laporan.single.$2['berhasil'], isFalse);
+    expect(s.laporan.single.$2['pesan'], contains('Netflix'));
+    expect(s.laporan.single.$2['pesan'], isNot(contains('Info Hotel')));
   });
 
   test('hapus_tamu tetap dijalankan saat layanan ditangguhkan; sambut ditunda', () async {

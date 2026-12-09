@@ -9,7 +9,7 @@ import 'konfigurasi.dart';
 import 'model.dart';
 import 'penyimpanan.dart';
 
-const versiApp = '0.9.0';
+const versiApp = '0.9.1';
 
 enum Layar { memuat, pin, setelan, kode, terpasang, tidakTersedia, galat }
 
@@ -417,7 +417,8 @@ class Pengendali extends ChangeNotifier {
         // Daftar kanal belum diketahui: belum bisa memastikan ada tidaknya aplikasi lain
         if (s.layananAktif && konfigurasi == null && s.versiTerbit > 0) return null;
         // Aplikasi biasa tidak diizinkan Android menghapus data aplikasi lain; jangan mengaku sudah
-        final aplikasi = konfigurasi?.kanal.where((k) => k.sumber == 'aplikasi').map((k) => k.nama).join(', ') ?? '';
+        final aplikasi =
+            konfigurasi?.kanal.where((k) => k.sumber == 'aplikasi' && k.simpanAkun).map((k) => k.nama).join(', ') ?? '';
         if (aplikasi.isEmpty) return const HasilPerintah(true);
         final pesan = 'Akun di aplikasi $aplikasi tidak bisa dihapus otomatis. Keluar akun lewat TV.';
         return HasilPerintah(false, pesan.length > 500 ? pesan.substring(0, 500) : pesan);

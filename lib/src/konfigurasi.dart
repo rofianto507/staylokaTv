@@ -17,12 +17,22 @@ String? _sha1(Object? media) {
 }
 
 class Kanal {
-  const Kanal({required this.nomor, required this.nama, required this.sumber, required this.nilai, this.logo});
+  const Kanal({
+    required this.nomor,
+    required this.nama,
+    required this.sumber,
+    required this.nilai,
+    this.logo,
+    this.simpanAkun = true,
+  });
   final int nomor;
   final String nama;
   final String sumber;
   final String nilai;
   final String? logo;
+
+  /// Aplikasi yang bisa menyimpan akun tamu. Hanya false bila server menyatakannya begitu.
+  final bool simpanAkun;
 }
 
 class Konten {
@@ -165,6 +175,7 @@ class Konfigurasi {
             sumber: _teks(k['sumber']) ?? '',
             nilai: _teks(k['nilai']) ?? '',
             logo: _sha1(k['logo']),
+            simpanAkun: k['simpan_akun'] != false,
           ),
       ],
       kategori: [
