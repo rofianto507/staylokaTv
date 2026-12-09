@@ -53,7 +53,14 @@ class _LayarSetelanState extends State<LayarSetelan> {
 
   Future<void> _aturOtomatis() async {
     final terbuka = await widget.perangkat.mintaOtomatis();
-    if (mounted) setState(() => _galat = terbuka ? null : 'TV ini tidak menyediakan layar izin. Aktifkan lewat komputer.');
+    if (mounted) {
+      setState(() => _galat = terbuka ? null : 'TV ini tidak menyediakan layar izin. Aktifkan lewat komputer.');
+    }
+  }
+
+  Future<void> _bukaSetelanTv() async {
+    final terbuka = await widget.perangkat.bukaSetelanTv();
+    if (mounted) setState(() => _galat = terbuka ? null : 'Setelan TV tidak bisa dibuka.');
   }
 
   @override
@@ -92,50 +99,62 @@ class _LayarSetelanState extends State<LayarSetelan> {
                 alignment: Alignment.topCenter,
                 child: SizedBox(
                   width: 1000,
-                  child: FocusTraversalGroup(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Text('Setelan server', style: TextStyle(fontSize: 56, fontWeight: FontWeight.w700)),
-                        const SizedBox(height: 40),
-                        _Isian(label: 'Alamat server', isi: _server),
-                        // Database hanya ditanyakan untuk server jaringan lokal
-                        ListenableBuilder(
-                          listenable: _server,
-                          builder: (context, _) => Setelan.lokal(_server.text)
-                              ? Padding(
-                                  padding: const EdgeInsets.only(top: 28),
-                                  child: _Isian(label: 'Nama database', isi: _database),
-                                )
-                              : const SizedBox.shrink(),
-                        ),
-                        SizedBox(
-                          height: 70,
-                          child: Center(
-                            child: Text(_galat ?? '', style: const TextStyle(fontSize: 30, color: Warna.sambut)),
+                  // Bisa digulir bila tidak muat; fokus remote ikut menggeser
+                  child: SingleChildScrollView(
+                    clipBehavior: Clip.none,
+                    child: FocusTraversalGroup(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Text('Setelan server', style: TextStyle(fontSize: 56, fontWeight: FontWeight.w700)),
+                          const SizedBox(height: 40),
+                          _Isian(label: 'Alamat server', isi: _server),
+                          // Database hanya ditanyakan untuk server jaringan lokal
+                          ListenableBuilder(
+                            listenable: _server,
+                            builder: (context, _) => Setelan.lokal(_server.text)
+                                ? Padding(
+                                    padding: const EdgeInsets.only(top: 28),
+                                    child: _Isian(label: 'Nama database', isi: _database),
+                                  )
+                                : const SizedBox.shrink(),
                           ),
-                        ),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            TombolTv(label: 'Simpan', onPressed: _simpan, autofocus: true),
-                            if (widget.batal != null) ...[
-                              const SizedBox(width: 30),
-                              TombolTv(label: 'Batal', onPressed: widget.batal!),
+                          SizedBox(
+                            height: 70,
+                            child: Center(
+                              child: Text(_galat ?? '', style: const TextStyle(fontSize: 30, color: Warna.sambut)),
+                            ),
+                          ),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              TombolTv(label: 'Simpan', onPressed: _simpan, autofocus: true),
+                              if (widget.batal != null) ...[
+                                const SizedBox(width: 30),
+                                TombolTv(label: 'Batal', onPressed: widget.batal!),
+                              ],
                             ],
-                          ],
-                        ),
-                        if (widget.ubahVideo != null) ...[
-                          const SizedBox(height: 28),
-                          // Matikan pada TV yang lemah; gambar latar yang dipakai
-                          TombolTv(
-                            label: 'Video latar: ${widget.video ? 'Nyala' : 'Mati'}',
-                            onPressed: () => widget.ubahVideo!(!widget.video),
                           ),
+                          const SizedBox(height: 28),
+                          // Turun ke baris berikutnya bila tidak muat
+                          Wrap(
+                            alignment: WrapAlignment.center,
+                            spacing: 30,
+                            runSpacing: 20,
+                            children: [
+                              // Matikan pada TV yang lemah; gambar latar yang dipakai
+                              if (widget.ubahVideo != null)
+                                TombolTv(
+                                  label: 'Video latar: ${widget.video ? 'Nyala' : 'Mati'}',
+                                  onPressed: () => widget.ubahVideo!(!widget.video),
+                                ),
+                              TombolTv(label: 'Setelan TV', onPressed: _bukaSetelanTv),
+                            ],
+                          ),
+                          const SizedBox(height: 20),
+                          TombolTv(label: 'Buka otomatis: ${_otomatis ? 'Nyala' : 'Mati'}', onPressed: _aturOtomatis),
                         ],
-                        const SizedBox(height: 20),
-                        TombolTv(label: 'Buka otomatis: ${_otomatis ? 'Nyala' : 'Mati'}', onPressed: _aturOtomatis),
-                      ],
+                      ),
                     ),
                   ),
                 ),

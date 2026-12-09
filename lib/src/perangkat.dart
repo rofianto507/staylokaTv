@@ -25,6 +25,9 @@ class Perangkat {
   /// Membuka layar izin Android. False bila TV tidak menyediakannya.
   Future<bool> mintaOtomatis() => _panggil('mintaOtomatis');
 
+  /// Setelan Android milik TV. Hanya dipanggil dari layar Setelan, yang terkunci PIN.
+  Future<bool> bukaSetelanTv() => _panggil('bukaSetelanTv');
+
   Future<bool> bukaAplikasi(String paket) => _panggil('bukaAplikasi', paket);
   Future<bool> bukaHdmi(int nomor) => _panggil('bukaHdmi', nomor);
   Future<bool> bukaTuner() => _panggil('bukaTuner');

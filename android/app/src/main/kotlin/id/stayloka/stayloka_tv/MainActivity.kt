@@ -76,6 +76,8 @@ class MainActivity : FlutterActivity() {
                     "mintaOtomatis" -> result.success(
                         mulai(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))),
                     )
+                    // Jalan keluar teknisi bila Stayloka menjadi layar Home
+                    "bukaSetelanTv" -> result.success(mulai(Intent(Settings.ACTION_SETTINGS)))
                     "bukaAplikasi" -> result.success(bukaAplikasi(call.arguments as String))
                     "bukaHdmi" -> result.success(bukaHdmi(call.arguments as Int))
                     // Membuka aplikasi siaran TV bawaan; nomor kanal dipilih di sana

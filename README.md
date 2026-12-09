@@ -30,7 +30,24 @@ izinnya, aktifkan lewat komputer:
 adb shell appops set id.stayloka.tv SYSTEM_ALERT_WINDOW allow
 ```
 Buka aplikasinya minimal sekali sesudah dipasang; Android tidak menjalankan aplikasi yang belum pernah dibuka.
-Tombol Home tetap keluar ke beranda Android.
+Tombol Home tetap keluar ke beranda Android, kecuali diatur seperti di bawah.
+
+## Tombol Home kembali ke Stayloka (percobaan)
+Masih diuji di AQUA AQT32A80GX; jangan dipasang di TV mitra sebelum dinyatakan berhasil.
+Beranda Google TV dan layar cadangannya dinonaktifkan:
+```
+adb shell pm disable-user --user 0 com.google.android.apps.tv.launcherx
+adb shell pm disable-user --user 0 com.google.android.tungsten.setupwraith
+adb shell cmd package set-home-activity id.stayloka.tv/id.stayloka.stayloka_tv.MainActivity
+```
+Setelah itu tombol roda gigi remote bisa tidak merespons. Jalan keluar teknisi: menu Setelan Stayloka
+(Menu atau ▲ ▲ ▼ ▼ ◀ ▶, lalu PIN) → **Setelan TV**.
+
+Mengembalikan:
+```
+adb shell pm enable com.google.android.apps.tv.launcherx
+adb shell pm enable com.google.android.tungsten.setupwraith
+```
 
 ## Konten
 Konfigurasi diambil bila `versi_terbit` berubah, disimpan bersama gambarnya di folder pribadi aplikasi

@@ -16,6 +16,13 @@ import 'tiruan.dart';
 class PerangkatIzin extends Perangkat {
   bool boleh = false;
   int diminta = 0;
+  int setelanTv = 0;
+
+  @override
+  Future<bool> bukaSetelanTv() async {
+    setelanTv++;
+    return true;
+  }
 
   @override
   Future<bool> bolehOtomatis() async => boleh;
@@ -78,6 +85,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Setelan TV'));
+    await tester.pumpAndSettle();
+    expect(tv.setelanTv, 1);
     await tester.tap(find.text('Buka otomatis: Mati'));
     await tester.pumpAndSettle();
     expect(tv.diminta, 1);
