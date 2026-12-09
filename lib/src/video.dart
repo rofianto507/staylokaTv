@@ -36,7 +36,8 @@ class _VideoLatarState extends State<VideoLatar> {
     final video = VideoPlayerController.file(
       widget.berkas,
       videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
-      viewType: VideoViewType.platformView,
+      // Sengaja tekstur (bawaan), bukan platformView: seluruh isi layar digambar di atas video ini,
+      // dan di TV RAM 1 GB platformView membuatnya tersendat
     );
     try {
       await video.initialize();
