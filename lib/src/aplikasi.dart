@@ -130,6 +130,8 @@ class _AplikasiStaylokaState extends State<AplikasiStayloka> {
         gudang: p.gudang,
         nomorKamar: p.status?.nomorKamar ?? '',
         jam: widget.jam,
+        permintaan: p.permintaan,
+        minta: p.mintaLayanan,
       ),
       Layar.terpasang => LayarTerpasang(
         namaProperti: p.status?.namaProperti ?? '',

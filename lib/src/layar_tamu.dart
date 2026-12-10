@@ -19,7 +19,7 @@ import 'sorot.dart';
 import 'tema.dart';
 import 'video.dart';
 
-enum _Halaman { beranda, daftar, detail, siaran }
+enum _Halaman { beranda, daftar, detail, siaran, layanan }
 
 /// Warna dan gambar milik properti.
 class _Gaya {
@@ -81,6 +81,8 @@ class LayarTamu extends StatefulWidget {
     this.jam = DateTime.now,
     this.video = true,
     this.perangkat = const Perangkat(),
+    this.permintaan,
+    this.minta,
   });
 
   final Konfigurasi konfigurasi;
@@ -89,6 +91,10 @@ class LayarTamu extends StatefulWidget {
   final DateTime Function() jam;
   final bool video;
   final Perangkat perangkat;
+
+  /// Status permintaan per id layanan; null = kamar belum check-in.
+  final Map<int, String>? permintaan;
+  final Future<bool> Function(int layananId)? minta;
 
   @override
   State<LayarTamu> createState() => _LayarTamuState();
@@ -100,6 +106,7 @@ class _LayarTamuState extends State<LayarTamu> {
   int? _kategori; // terakhir dibuka, supaya fokus kembali ke tempatnya
   int? _konten;
   int? _kanal; // nomor kanal terakhir dibuka
+  bool _dariLayanan = false; // fokus kembali ke tombol Layanan Kamar
   String? _pesan;
   Timer? _hapusPesan;
 
@@ -128,6 +135,7 @@ class _LayarTamuState extends State<LayarTamu> {
       _kanal = kanal.nomor;
       _kategori = null;
       _pesan = null;
+      _dariLayanan = false;
     });
     if (kanal.sumber == 'iptv') {
       setState(() => _halaman = _Halaman.siaran);
@@ -153,6 +161,10 @@ class _LayarTamuState extends State<LayarTamu> {
     var halaman = _halaman;
     if (halaman == _Halaman.detail && indeks < 0) halaman = _Halaman.daftar;
     if (halaman == _Halaman.daftar && kategori.isEmpty) halaman = _Halaman.beranda;
+    // Tombol hanya ada bila hotel punya layanan dan kamarnya terisi
+    final permintaan = widget.permintaan, minta = widget.minta;
+    final bisaMinta = widget.konfigurasi.layanan.isNotEmpty && permintaan != null && minta != null;
+    if (halaman == _Halaman.layanan && !bisaMinta) halaman = _Halaman.beranda;
 
     // Siaran memenuhi layar, tanpa latar hotel (dan videonya)
     if (halaman == _Halaman.siaran) {
@@ -164,12 +176,7 @@ class _LayarTamuState extends State<LayarTamu> {
           onPopInvokedWithResult: (sudah, _) {
             if (!sudah) _kembali();
           },
-          child: LayarSiaran(
-            kanal: iptv,
-            awal: awal,
-            berganti: (k) => _kanal = k.nomor,
-            teks: widget.konfigurasi.teks,
-          ),
+          child: LayarSiaran(kanal: iptv, awal: awal, berganti: (k) => _kanal = k.nomor, teks: widget.konfigurasi.teks),
         );
       }
       halaman = _Halaman.beranda;
@@ -192,7 +199,11 @@ class _LayarTamuState extends State<LayarTamu> {
           children: [
             _PitaAtas(
               gaya: gaya,
-              judul: beranda ? widget.konfigurasi.namaProperti : teks.informasiHotel,
+              judul: switch (halaman) {
+                _Halaman.beranda => widget.konfigurasi.namaProperti,
+                _Halaman.layanan => teks.layananKamar,
+                _ => teks.informasiHotel,
+              },
               alamat: beranda ? widget.konfigurasi.alamat : null,
               jam: jam,
               keterangan: beranda ? '${teks.kamar(widget.nomorKamar)}  ·  $tanggal' : teks.kamar(widget.nomorKamar),
@@ -210,8 +221,24 @@ class _LayarTamuState extends State<LayarTamu> {
                   buka: (k) => setState(() {
                     _kategori = k.id;
                     _konten = null;
+                    _dariLayanan = false;
                     _halaman = _Halaman.daftar;
                   }),
+                  fokusLayanan: _dariLayanan,
+                  bukaLayanan: !bisaMinta
+                      ? null
+                      : () => setState(() {
+                          _kategori = null;
+                          _pesan = null;
+                          _dariLayanan = true;
+                          _halaman = _Halaman.layanan;
+                        }),
+                ),
+                _Halaman.layanan => _Layanan(
+                  key: const ValueKey('layanan'),
+                  gaya: gaya,
+                  permintaan: permintaan!,
+                  minta: minta!,
                 ),
                 _Halaman.daftar => _Daftar(
                   key: const ValueKey('daftar'),
@@ -689,6 +716,8 @@ class _Beranda extends StatelessWidget {
     required this.fokusKanal,
     required this.bukaKanal,
     required this.pesan,
+    required this.fokusLayanan,
+    required this.bukaLayanan,
   });
 
   final _Gaya gaya;
@@ -701,11 +730,17 @@ class _Beranda extends StatelessWidget {
   /// Kenapa kanal tidak bisa dibuka.
   final String? pesan;
 
+  final bool fokusLayanan;
+
+  /// Null = tanpa tombol Layanan Kamar.
+  final VoidCallback? bukaLayanan;
+
   @override
   Widget build(BuildContext context) {
     final k = gaya.k;
     final kembaliKeKategori = kategori.any((x) => x.id == fokusKategori);
     final kanalAwal = max(0, k.kanal.indexWhere((x) => x.nomor == fokusKanal));
+    final kembaliKeLayanan = fokusLayanan && bukaLayanan != null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -717,7 +752,7 @@ class _Beranda extends StatelessWidget {
             children: [
               for (final (i, kanal) in k.kanal.indexed)
                 Sorot(
-                  awal: i == kanalAwal && !kembaliKeKategori,
+                  awal: i == kanalAwal && !kembaliKeKategori && !kembaliKeLayanan,
                   onTap: () => bukaKanal(kanal),
                   child: _KartuKanal(gaya: gaya, kanal: kanal, urutan: i),
                 ),
@@ -732,7 +767,7 @@ class _Beranda extends StatelessWidget {
             children: [
               for (final (i, x) in kategori.indexed)
                 Sorot(
-                  awal: kembaliKeKategori ? x.id == fokusKategori : k.kanal.isEmpty && i == 0,
+                  awal: kembaliKeKategori ? x.id == fokusKategori : k.kanal.isEmpty && i == 0 && !kembaliKeLayanan,
                   onTap: () => buka(x),
                   child: _KartuFoto(
                     lebar: 384,
@@ -765,18 +800,223 @@ class _Beranda extends StatelessWidget {
         ],
         Row(
           children: [
+            if (bukaLayanan != null) ...[
+              Sorot(
+                awal: kembaliKeLayanan || (k.kanal.isEmpty && kategori.isEmpty),
+                sudut: 40,
+                onTap: bukaLayanan,
+                child: Container(
+                  color: gaya.aksen,
+                  padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 12),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.room_service, size: 30, color: gaya.diAksen),
+                      const SizedBox(width: 12),
+                      Text(
+                        k.teks.layananKamar,
+                        style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700, color: gaya.diAksen),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 24),
+            ],
             Expanded(
               child: Align(alignment: Alignment.centerLeft, child: _Wifi(gaya)),
             ),
             const SizedBox(width: 30),
-            _Petunjuk([('◀ ▶ ▲ ▼', gaya.k.teks.pilih), ('OK', gaya.k.teks.buka)]),
-            const SizedBox(width: 22),
+            // Petunjuk tombol memberi tempat untuk tombol Layanan Kamar
+            if (bukaLayanan == null) ...[
+              _Petunjuk([('◀ ▶ ▲ ▼', gaya.k.teks.pilih), ('OK', gaya.k.teks.buka)]),
+              const SizedBox(width: 22),
+            ],
             const Text('Powered by', style: TextStyle(fontSize: 22, color: Warna.redup)),
             const SizedBox(width: 12),
             const LogoStayloka(ukuran: 28),
           ],
         ),
       ],
+    );
+  }
+}
+
+const _ikonLayanan = {
+  'handuk': Icons.bathtub,
+  'bersih': Icons.cleaning_services,
+  'minum': Icons.local_drink,
+  'telepon': Icons.phone_in_talk,
+  'bantal': Icons.bed,
+  'mandi': Icons.soap,
+  'laundry': Icons.local_laundry_service,
+  'makan': Icons.restaurant,
+  'kopi': Icons.local_cafe,
+  'perbaikan': Icons.build,
+  'taksi': Icons.local_taxi,
+};
+
+/// Pilihan layanan kamar. OK pertama memilih, OK kedua mengirim, supaya tidak terkirim tanpa sengaja.
+class _Layanan extends StatefulWidget {
+  const _Layanan({super.key, required this.gaya, required this.permintaan, required this.minta});
+
+  final _Gaya gaya;
+  final Map<int, String> permintaan;
+  final Future<bool> Function(int layananId) minta;
+
+  @override
+  State<_Layanan> createState() => _LayananState();
+}
+
+class _LayananState extends State<_Layanan> {
+  int? _dipilih; // menunggu OK kedua
+  final _mengirim = <int>{};
+  bool _gagal = false;
+
+  Future<void> _tekan(int id) async {
+    final status = widget.permintaan[id];
+    // Yang belum selesai tidak perlu dikirim lagi
+    if (status == 'baru' || status == 'diproses' || _mengirim.contains(id)) return;
+    if (_dipilih != id) {
+      setState(() {
+        _dipilih = id;
+        _gagal = false;
+      });
+      return;
+    }
+    setState(() {
+      _dipilih = null;
+      _mengirim.add(id);
+    });
+    final sampai = await widget.minta(id);
+    if (!mounted) return;
+    setState(() {
+      _mengirim.remove(id);
+      _gagal = !sampai;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final gaya = widget.gaya;
+    final teks = gaya.k.teks;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 40),
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: Wrap(
+              spacing: 30,
+              runSpacing: 30,
+              children: [
+                for (final (i, layanan) in gaya.k.layanan.indexed)
+                  Sorot(
+                    key: ValueKey(layanan.id),
+                    awal: i == 0,
+                    skala: 1.03,
+                    onFokus: () {
+                      if (_dipilih != null && _dipilih != layanan.id) setState(() => _dipilih = null);
+                    },
+                    onTap: () => _tekan(layanan.id),
+                    child: _KartuLayanan(
+                      gaya: gaya,
+                      nama: layanan.tampil(teks),
+                      ikon: _ikonLayanan[layanan.ikon] ?? Icons.room_service,
+                      dipilih: _dipilih == layanan.id,
+                      keterangan: _mengirim.contains(layanan.id)
+                          ? teks.mengirim
+                          : _dipilih == layanan.id
+                          ? teks.tekanLagi
+                          : switch (widget.permintaan[layanan.id]) {
+                              'baru' => '✓  ${teks.terkirim}',
+                              'diproses' => teks.diproses,
+                              'selesai' => teks.selesai,
+                              _ => null,
+                            },
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        if (_gagal) ...[
+          Text(
+            teks.tidakTerkirim,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 32, color: Colors.white),
+          ),
+          const SizedBox(height: 22),
+        ],
+        _Petunjuk([('◀ ▶ ▲ ▼', teks.pilih), ('OK', teks.kirim), (teks.kembali, teks.keBeranda)]),
+      ],
+    );
+  }
+}
+
+class _KartuLayanan extends StatelessWidget {
+  const _KartuLayanan({
+    required this.gaya,
+    required this.nama,
+    required this.ikon,
+    required this.dipilih,
+    this.keterangan,
+  });
+
+  final _Gaya gaya;
+  final String nama;
+  final IconData ikon;
+  final bool dipilih;
+  final String? keterangan;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      // Dua kartu per baris mengisi lebar layar
+      width: 845,
+      height: 230,
+      color: dipilih ? gaya.aksen : _kartu,
+      padding: const EdgeInsets.symmetric(horizontal: 40),
+      child: Row(
+        children: [
+          Container(
+            width: 130,
+            height: 130,
+            decoration: BoxDecoration(color: dipilih ? gaya.diAksen : gaya.aksen, shape: BoxShape.circle),
+            child: Icon(ikon, size: 70, color: dipilih ? gaya.aksen : gaya.diAksen),
+          ),
+          const SizedBox(width: 36),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  nama,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 44,
+                    fontWeight: FontWeight.w700,
+                    height: 1.2,
+                    color: dipilih ? gaya.diAksen : Colors.white,
+                  ),
+                ),
+                if (keterangan != null) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    keterangan!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 30, color: dipilih ? gaya.diAksen : _penanda),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

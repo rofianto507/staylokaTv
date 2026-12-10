@@ -9,7 +9,7 @@ import 'konfigurasi.dart';
 import 'model.dart';
 import 'penyimpanan.dart';
 
-const versiApp = '0.9.1';
+const versiApp = '0.10.1';
 
 enum Layar { memuat, pin, setelan, kode, terpasang, tidakTersedia, galat }
 
@@ -72,6 +72,10 @@ class Pengendali extends ChangeNotifier {
 
   /// Pesan resepsionis yang belum ditutup tamu; yang pertama tampil.
   final List<PesanTamu> pesanTamu = [];
+
+  /// Status permintaan layanan per id layanan; null = kamar kosong atau belum diketahui. Hanya di memori.
+  Map<int, String>? permintaan;
+  int _versiMinta = 0; // detak yang berangkat sebelum permintaan terkirim tidak boleh menimpanya
 
   bool videoAktif = true;
 
@@ -143,6 +147,26 @@ class Pengendali extends ChangeNotifier {
     if (pesanTamu.isEmpty) return;
     pesanTamu.removeAt(0);
     _tampil(layar);
+  }
+
+  /// Kirim permintaan layanan sekarang juga. False = tidak sampai; tamu diminta menghubungi resepsionis,
+  /// jadi tidak diantre untuk dikirim belakangan.
+  Future<bool> mintaLayanan(int layananId) async {
+    final api = _api;
+    final token = await simpanan.bacaToken();
+    if (api == null || token == null) return false;
+    final tamu = sesi;
+    try {
+      final status = await api.minta(token, layananId);
+      // Tamu bisa sudah check-out selagi menunggu jawaban
+      if (_dibuang || tamu != sesi) return true;
+      _versiMinta++;
+      permintaan = {...?permintaan, layananId: status};
+      _tampil(layar);
+      return true;
+    } on Exception {
+      return false;
+    }
   }
 
   /// TV dinyalakan lagi dari siaga: jangan tunggu putaran berikutnya.
@@ -241,14 +265,24 @@ class Pengendali extends ChangeNotifier {
       }
       // Sebelum terpasang cukup /status; sesudahnya /detak, yang juga membawa perintah
       var perintah = const <Perintah>[];
+      Map<int, String>? diminta;
+      final versiMinta = _versiMinta;
       StatusTv baru;
       if (status?.pasang == StatusPasang.terpasang) {
-        (status: baru, :perintah) = await api.detak(token, versiApp: versiApp, versiKonten: versiKonten);
+        (status: baru, :perintah, permintaan: diminta) = await api.detak(
+          token,
+          versiApp: versiApp,
+          versiKonten: versiKonten,
+        );
       } else {
         baru = await api.status(token, versiApp: versiApp);
         // Baru saja dipasang: kamar mungkin sudah terisi, ambil perintahnya sekarang
         if (!basi() && baru.pasang == StatusPasang.terpasang) {
-          (status: baru, :perintah) = await api.detak(token, versiApp: versiApp, versiKonten: versiKonten);
+          (status: baru, :perintah, permintaan: diminta) = await api.detak(
+            token,
+            versiApp: versiApp,
+            versiKonten: versiKonten,
+          );
         }
       }
       if (basi()) return;
@@ -259,6 +293,7 @@ class Pengendali extends ChangeNotifier {
           return;
         case StatusPasang.terpasang:
           await simpanan.simpanStatus(baru);
+          if (versiMinta == _versiMinta) permintaan = diminta;
           _terapkan(baru);
           final riwayat = await simpanan.bacaPerintah();
           final muatUlang = perintah.any((c) => c.jenis == 'muat_ulang' && !riwayat.containsKey(c.id));
@@ -446,6 +481,7 @@ class Pengendali extends ChangeNotifier {
     kode = null;
     sambutan = null;
     pesanTamu.clear();
+    permintaan = null;
     await _lupakanKonten();
   }
 

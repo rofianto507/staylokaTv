@@ -60,6 +60,19 @@ class Kategori {
   final List<Konten> konten;
 }
 
+/// Layanan kamar yang bisa diminta tamu.
+class LayananKamar {
+  const LayananKamar({required this.id, required this.nama, this.namaInggris, this.ikon});
+  final int id;
+  final String nama;
+  final String? namaInggris;
+
+  /// Kunci ikon dari CMS (`handuk`, `bersih`, ...); null atau tidak dikenal = lonceng.
+  final String? ikon;
+
+  String tampil(Teks teks) => teks.inggris ? namaInggris ?? nama : nama;
+}
+
 class Konfigurasi {
   Konfigurasi._({
     required this.kodeProperti,
@@ -79,6 +92,7 @@ class Konfigurasi {
     required this.videoLatar,
     required this.kanal,
     required this.kategori,
+    required this.layanan,
   });
 
   final String kodeProperti;
@@ -106,6 +120,9 @@ class Konfigurasi {
   final String? videoLatar;
   final List<Kanal> kanal;
   final List<Kategori> kategori;
+
+  /// Kosong = tombol Layanan Kamar tidak ditampilkan.
+  final List<LayananKamar> layanan;
 
   /// Gambar yang diunduh sebelum konten ditampilkan. Video latar menyusul karena besar.
   Set<String> get media => {
@@ -197,6 +214,16 @@ class Konfigurasi {
                   ),
             ],
           ),
+      ],
+      layanan: [
+        for (final l in _daftar(j['layanan_kamar']))
+          if (l['id'] is int && _teks(l['nama']) != null)
+            LayananKamar(
+              id: l['id'] as int,
+              nama: l['nama'] as String,
+              namaInggris: _teks(l['nama_en']),
+              ikon: _teks(l['ikon']),
+            ),
       ],
     );
   }

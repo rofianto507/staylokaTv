@@ -73,7 +73,7 @@ class ApiTv {
   }
 
   /// Sama dengan [status], ditambah perintah yang belum dilaporkan. Dipakai saat sudah terpasang.
-  Future<({StatusTv status, List<Perintah> perintah})> detak(
+  Future<({StatusTv status, List<Perintah> perintah, Map<int, String>? permintaan})> detak(
     String token, {
     required String versiApp,
     required int versiKonten,
@@ -86,10 +86,28 @@ class ApiTv {
       ),
     );
     try {
-      return (status: StatusTv.dariJson(data), perintah: Perintah.daftarDari(data['perintah']));
+      return (
+        status: StatusTv.dariJson(data),
+        perintah: Perintah.daftarDari(data['perintah']),
+        permintaan: permintaanDari(data['permintaan']),
+      );
     } on FormatException {
       throw GalatServer('Jawaban server tidak dikenal.');
     }
+  }
+
+  /// Tamu meminta layanan kamar. Mengembalikan status permintaannya.
+  Future<String> minta(String token, int layananId) async {
+    final data = await _kirim(
+      () => _klien.post(
+        _alamat('permintaan'),
+        headers: {..._kepala(token), 'Content-Type': 'application/json'},
+        body: jsonEncode({'layanan_id': layananId}),
+      ),
+    );
+    final status = data['status'];
+    if (status is! String) throw GalatServer('Jawaban server tidak lengkap.');
+    return status;
   }
 
   Future<void> laporPerintah(String token, int id, HasilPerintah hasil) => _kirim(

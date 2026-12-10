@@ -70,6 +70,15 @@ class Perintah {
   ]..sort((a, b) => a.id.compareTo(b.id));
 }
 
+/// Status permintaan layanan tamu yang sedang menginap, per id layanan (`baru`, `diproses`, `selesai`).
+/// Null = kamar belum check-in, jadi tidak ada yang bisa diminta.
+Map<int, String>? permintaanDari(Object? j) => j is! List
+    ? null
+    : {
+        for (final p in j.whereType<Map>())
+          if (p['layanan_id'] is int && p['status'] is String) p['layanan_id'] as int: p['status'] as String,
+      };
+
 /// Hasil perintah yang sudah dijalankan, disimpan supaya tidak dijalankan dua kali.
 class HasilPerintah {
   const HasilPerintah(this.berhasil, [this.pesan]);

@@ -26,6 +26,17 @@ class Teks {
   String get ok => 'OK';
   String get pindaiQr => _p('Pindai dengan ponsel Anda', 'Scan with your phone');
 
+  // Layanan kamar
+  String get layananKamar => _p('Layanan Kamar', 'Guest Services');
+  String get tekanLagi => _p('Tekan OK sekali lagi untuk mengirim', 'Press OK again to send');
+  String get mengirim => _p('Mengirim…', 'Sending…');
+  String get terkirim => _p('Terkirim', 'Sent');
+  String get diproses => _p('Sedang diproses', 'In progress');
+  String get selesai => _p('Selesai', 'Done');
+  String get tidakTerkirim =>
+      _p('Permintaan tidak terkirim. Silakan hubungi resepsionis.', 'Request not sent. Please contact the front desk.');
+  String get kirim => _p('kirim', 'send');
+
   // Petunjuk tombol remote
   String get pilih => _p('pilih', 'select');
   String get buka => _p('buka', 'open');
