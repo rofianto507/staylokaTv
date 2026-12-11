@@ -9,7 +9,7 @@ import 'konfigurasi.dart';
 import 'model.dart';
 import 'penyimpanan.dart';
 
-const versiApp = '0.11.0';
+const versiApp = '0.12.0';
 
 enum Layar { memuat, pin, setelan, kode, terpasang, tidakTersedia, galat }
 
@@ -58,6 +58,9 @@ class Pengendali extends ChangeNotifier {
   static const pinSalahMaks = 5;
   static const lamaTerkunci = Duration(minutes: 1);
 
+  /// Selama server tidak terjangkau, cuaca terakhir hanya dipakai selama ini.
+  static const umurCuacaMaks = Duration(hours: 3);
+
   Layar layar = Layar.memuat;
   Setelan setelan = Setelan.bawaan;
   StatusTv? status;
@@ -82,6 +85,10 @@ class Pengendali extends ChangeNotifier {
 
   /// [konfigurasi] dalam bahasa yang sedang dipakai di layar.
   Konfigurasi? get konfigurasiTamu => konfigurasi?.berbahasa(_bahasaPilihan ?? _bahasaTamu);
+
+  /// Cuaca dari detak terakhir; null = tidak ditampilkan. Hanya di memori.
+  Cuaca? cuaca;
+  final _umurCuaca = Stopwatch();
 
   bool videoAktif = true;
 
@@ -281,10 +288,11 @@ class Pengendali extends ChangeNotifier {
       var perintah = const <Perintah>[];
       Map<int, String>? diminta;
       String? bahasa;
+      Cuaca? cuacaBaru;
       final versiMinta = _versiMinta;
       StatusTv baru;
       if (status?.pasang == StatusPasang.terpasang) {
-        (status: baru, :perintah, permintaan: diminta, bahasaTamu: bahasa) = await api.detak(
+        (status: baru, :perintah, permintaan: diminta, bahasaTamu: bahasa, cuaca: cuacaBaru) = await api.detak(
           token,
           versiApp: versiApp,
           versiKonten: versiKonten,
@@ -293,7 +301,7 @@ class Pengendali extends ChangeNotifier {
         baru = await api.status(token, versiApp: versiApp);
         // Baru saja dipasang: kamar mungkin sudah terisi, ambil perintahnya sekarang
         if (!basi() && baru.pasang == StatusPasang.terpasang) {
-          (status: baru, :perintah, permintaan: diminta, bahasaTamu: bahasa) = await api.detak(
+          (status: baru, :perintah, permintaan: diminta, bahasaTamu: bahasa, cuaca: cuacaBaru) = await api.detak(
             token,
             versiApp: versiApp,
             versiKonten: versiKonten,
@@ -309,6 +317,10 @@ class Pengendali extends ChangeNotifier {
         case StatusPasang.terpasang:
           await simpanan.simpanStatus(baru);
           if (versiMinta == _versiMinta) permintaan = diminta;
+          cuaca = cuacaBaru;
+          _umurCuaca
+            ..reset()
+            ..start();
           if (bahasa != _bahasaTamu) {
             _bahasaTamu = bahasa;
             _bahasaPilihan = null;
@@ -505,6 +517,7 @@ class Pengendali extends ChangeNotifier {
     permintaan = null;
     _bahasaTamu = null;
     _bahasaPilihan = null;
+    cuaca = null;
     await _lupakanKonten();
   }
 
@@ -518,6 +531,10 @@ class Pengendali extends ChangeNotifier {
 
   void _gagal(String teks, Duration jeda) {
     pesan = teks;
+    if (cuaca != null && _umurCuaca.elapsed > umurCuacaMaks) {
+      cuaca = null;
+      _tampil(layar);
+    }
     // TV yang sudah terpasang tetap menampilkan data terakhir
     if (status?.pasang != StatusPasang.terpasang) {
       _tampil(Layar.galat);

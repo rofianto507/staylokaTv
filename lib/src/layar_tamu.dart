@@ -13,6 +13,7 @@ import 'berjalan.dart';
 import 'gudang.dart';
 import 'konfigurasi.dart';
 import 'logo.dart';
+import 'model.dart';
 import 'perangkat.dart';
 import 'slide.dart';
 import 'sorot.dart';
@@ -84,6 +85,7 @@ class LayarTamu extends StatefulWidget {
     this.permintaan,
     this.minta,
     this.gantiBahasa,
+    this.cuaca,
   });
 
   final Konfigurasi konfigurasi;
@@ -99,6 +101,7 @@ class LayarTamu extends StatefulWidget {
 
   /// Null = tanpa tombol ganti bahasa.
   final VoidCallback? gantiBahasa;
+  final Cuaca? cuaca;
 
   @override
   State<LayarTamu> createState() => _LayarTamuState();
@@ -187,9 +190,6 @@ class _LayarTamuState extends State<LayarTamu> {
     }
 
     final teks = widget.konfigurasi.teks;
-    final jam = teks.jam(waktu);
-    final tanggal = teks.tanggal(waktu);
-    final beranda = halaman == _Halaman.beranda;
 
     return PopScope(
       canPop: false,
@@ -208,9 +208,9 @@ class _LayarTamuState extends State<LayarTamu> {
                 _Halaman.layanan => teks.layananKamar,
                 _ => teks.informasiHotel,
               },
-              alamat: beranda ? widget.konfigurasi.alamat : null,
-              jam: jam,
-              keterangan: beranda ? '${teks.kamar(widget.nomorKamar)}  ·  $tanggal' : teks.kamar(widget.nomorKamar),
+              nomorKamar: widget.nomorKamar,
+              waktu: waktu,
+              cuaca: widget.cuaca,
             ),
             Expanded(
               child: switch (halaman) {
@@ -379,6 +379,7 @@ class LayarSambutan extends StatefulWidget {
     required this.mulai,
     this.jam = DateTime.now,
     this.video = true,
+    this.cuaca,
   });
 
   final Konfigurasi konfigurasi;
@@ -388,6 +389,7 @@ class LayarSambutan extends StatefulWidget {
   final VoidCallback mulai;
   final DateTime Function() jam;
   final bool video;
+  final Cuaca? cuaca;
 
   @override
   State<LayarSambutan> createState() => _LayarSambutanState();
@@ -429,9 +431,9 @@ class _LayarSambutanState extends State<LayarSambutan> {
             _PitaAtas(
               gaya: gaya,
               judul: widget.konfigurasi.namaProperti,
-              alamat: widget.konfigurasi.alamat,
-              jam: teks.jam(waktu),
-              keterangan: teks.tanggal(waktu),
+              nomorKamar: widget.nomorKamar,
+              waktu: waktu,
+              cuaca: widget.cuaca,
             ),
             Expanded(
               child: Padding(
@@ -499,6 +501,7 @@ class LayarPesan extends StatefulWidget {
     required this.tutup,
     this.jam = DateTime.now,
     this.video = true,
+    this.cuaca,
   });
 
   final Konfigurasi konfigurasi;
@@ -508,6 +511,7 @@ class LayarPesan extends StatefulWidget {
   final VoidCallback tutup;
   final DateTime Function() jam;
   final bool video;
+  final Cuaca? cuaca;
 
   @override
   State<LayarPesan> createState() => _LayarPesanState();
@@ -544,9 +548,9 @@ class _LayarPesanState extends State<LayarPesan> {
             _PitaAtas(
               gaya: gaya,
               judul: widget.konfigurasi.namaProperti,
-              alamat: widget.konfigurasi.alamat,
-              jam: teks.jam(waktu),
-              keterangan: teks.tanggal(waktu),
+              nomorKamar: widget.nomorKamar,
+              waktu: waktu,
+              cuaca: widget.cuaca,
             ),
             Expanded(
               child: Padding(
@@ -608,14 +612,17 @@ class _LayarPesanState extends State<LayarPesan> {
   }
 }
 
+/// Kiri: logo, judul, nomor kamar. Kanan: jam dan tanggal, lalu cuaca bila ada.
 class _PitaAtas extends StatelessWidget {
-  const _PitaAtas({required this.gaya, required this.judul, required this.jam, required this.keterangan, this.alamat});
+  const _PitaAtas({required this.gaya, required this.judul, required this.nomorKamar, required this.waktu, this.cuaca});
 
   final _Gaya gaya;
   final String judul;
-  final String? alamat;
-  final String jam;
-  final String keterangan;
+  final String nomorKamar;
+
+  /// Waktu setempat properti.
+  final DateTime waktu;
+  final Cuaca? cuaca;
 
   @override
   Widget build(BuildContext context) {
@@ -651,13 +658,12 @@ class _PitaAtas extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontSize: 38, fontWeight: FontWeight.w700),
               ),
-              if (alamat != null)
-                Text(
-                  alamat!,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 24, color: Warna.redup),
-                ),
+              Text(
+                gaya.k.teks.kamar(nomorKamar),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 24, color: Warna.redup),
+              ),
             ],
           ),
         ),
@@ -666,13 +672,92 @@ class _PitaAtas extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            Text(jam, style: const TextStyle(fontSize: 56, fontWeight: FontWeight.w600, height: 1)),
+            Text(gaya.k.teks.jam(waktu), style: const TextStyle(fontSize: 56, fontWeight: FontWeight.w600, height: 1)),
             const SizedBox(height: 6),
-            Text(keterangan, style: const TextStyle(fontSize: 24, color: Warna.redup)),
+            Text(gaya.k.teks.tanggal(waktu), style: const TextStyle(fontSize: 24, color: Warna.redup)),
           ],
+        ),
+        if (cuaca != null) ...[
+          const SizedBox(width: 32),
+          Container(width: 3, height: 84, color: Colors.white30),
+          const SizedBox(width: 32),
+          _KolomCuaca(cuaca!, inggris: gaya.k.teks.inggris),
+        ],
+      ],
+    );
+  }
+}
+
+/// Suhu dan keterangan cuaca. Tulisan BMKG wajib ada: syarat pemakaian datanya.
+class _KolomCuaca extends StatelessWidget {
+  const _KolomCuaca(this.cuaca, {required this.inggris});
+
+  final Cuaca cuaca;
+  final bool inggris;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _IkonCuaca(cuaca.ikon, malam: cuaca.malam),
+            const SizedBox(width: 16),
+            Text('${cuaca.suhu}°', style: const TextStyle(fontSize: 56, fontWeight: FontWeight.w600, height: 1)),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Text.rich(
+          TextSpan(
+            children: [
+              TextSpan(text: inggris ? cuaca.teksInggris ?? cuaca.teks : cuaca.teks),
+              const TextSpan(
+                text: '  ·  BMKG',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: _penanda),
+              ),
+            ],
+          ),
+          style: const TextStyle(fontSize: 24, color: Warna.redup),
         ),
       ],
     );
+  }
+}
+
+class _IkonCuaca extends StatelessWidget {
+  const _IkonCuaca(this.kunci, {required this.malam});
+
+  final String? kunci;
+  final bool malam;
+
+  @override
+  Widget build(BuildContext context) {
+    const ukuran = 56.0;
+    // Material tidak punya ikon "cerah berawan" siang hari: matahari ditumpuk awan
+    if (kunci == 'cerah_berawan' && !malam) {
+      return const SizedBox(
+        width: ukuran,
+        height: ukuran,
+        child: Stack(
+          children: [
+            Positioned(top: 0, right: 0, child: Icon(Icons.wb_sunny, size: 36, color: _penanda)),
+            Positioned(bottom: 0, left: 0, child: Icon(Icons.cloud, size: 46, color: Colors.white)),
+          ],
+        ),
+      );
+    }
+    final ikon = switch (kunci) {
+      'cerah' => malam ? Icons.nightlight_round : Icons.wb_sunny,
+      'cerah_berawan' => Icons.nights_stay,
+      'hujan' => Icons.umbrella,
+      'petir' => Icons.thunderstorm,
+      'kabut' => Icons.foggy,
+      _ => Icons.cloud,
+    };
+    return Icon(ikon, size: ukuran, color: kunci == 'cerah' && !malam ? _penanda : Colors.white);
   }
 }
 

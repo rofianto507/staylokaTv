@@ -79,9 +79,10 @@ void main() {
     testWidgets('beranda, daftar, detail muat di ${ukuran.width.toInt()}x${ukuran.height.toInt()}', (tester) async {
       final p = await buka(tester, ukuran: ukuran);
       expect(find.text('Hotel Uji Stayloka'), findsOneWidget);
-      expect(find.text('Jl. Uji No. 1, Samosir'), findsOneWidget);
+      expect(find.text('Jl. Uji No. 1, Samosir'), findsNothing, reason: 'alamat diganti nomor kamar');
       expect(find.text('10.05'), findsOneWidget, reason: 'WIB');
-      expect(find.text('Kamar 101  ·  Selasa, 8 Desember'), findsOneWidget);
+      expect(find.text('Kamar 101'), findsOneWidget);
+      expect(find.text('Selasa, 8 Desember'), findsOneWidget);
       expect(find.textContaining('Uji-Guest  ·  sandi-tamu', findRichText: true), findsOneWidget);
       expect(find.text('Kosong'), findsNothing);
       await tekan(tester, LogicalKeyboardKey.arrowDown);
@@ -144,7 +145,7 @@ void main() {
 
   testWidgets('bahasa English: teks tamu diterjemahkan, isian admin tetap', (tester) async {
     final p = await buka(tester, bahasa: 'en');
-    for (final isi in ['TV Channels', 'Hotel Information', 'Room 101  ·  Tuesday, 8 December', '10:05', 'Fasilitas']) {
+    for (final isi in ['TV Channels', 'Hotel Information', 'Room 101', 'Tuesday, 8 December', '10:05', 'Fasilitas']) {
       expect(find.text(isi), findsOneWidget, reason: isi);
     }
     expect(find.text('4 items'), findsOneWidget);

@@ -79,6 +79,32 @@ Map<int, String>? permintaanDari(Object? j) => j is! List
           if (p['layanan_id'] is int && p['status'] is String) p['layanan_id'] as int: p['status'] as String,
       };
 
+/// Prakiraan BMKG untuk jam ini, dari /detak.
+class Cuaca {
+  const Cuaca({required this.suhu, required this.teks, this.teksInggris, this.ikon, this.malam = false});
+  final int suhu;
+  final String teks;
+  final String? teksInggris;
+
+  /// `cerah`, `cerah_berawan`, `berawan`, `hujan`, `petir`, `kabut`.
+  final String? ikon;
+  final bool malam;
+
+  /// Null bila tidak ada atau tidak lengkap: kolom cuaca disembunyikan.
+  static Cuaca? dari(Object? j) {
+    if (j is! Map) return null;
+    final suhu = j['suhu'], teks = j['teks'], inggris = j['teks_en'];
+    if (suhu is! num || teks is! String || teks.isEmpty) return null;
+    return Cuaca(
+      suhu: suhu.round(),
+      teks: teks,
+      teksInggris: inggris is String && inggris.isNotEmpty ? inggris : null,
+      ikon: j['ikon'] is String ? j['ikon'] as String : null,
+      malam: j['malam'] == true,
+    );
+  }
+}
+
 /// Hasil perintah yang sudah dijalankan, disimpan supaya tidak dijalankan dua kali.
 class HasilPerintah {
   const HasilPerintah(this.berhasil, [this.pesan]);
