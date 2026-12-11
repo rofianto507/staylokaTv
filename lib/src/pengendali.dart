@@ -9,7 +9,7 @@ import 'konfigurasi.dart';
 import 'model.dart';
 import 'penyimpanan.dart';
 
-const versiApp = '0.10.1';
+const versiApp = '0.11.0';
 
 enum Layar { memuat, pin, setelan, kode, terpasang, tidakTersedia, galat }
 
@@ -76,6 +76,12 @@ class Pengendali extends ChangeNotifier {
   /// Status permintaan layanan per id layanan; null = kamar kosong atau belum diketahui. Hanya di memori.
   Map<int, String>? permintaan;
   int _versiMinta = 0; // detak yang berangkat sebelum permintaan terkirim tidak boleh menimpanya
+
+  String? _bahasaTamu; // dipilih resepsionis saat check-in; null = kamar kosong
+  String? _bahasaPilihan; // diganti tamu lewat tombol di TV
+
+  /// [konfigurasi] dalam bahasa yang sedang dipakai di layar.
+  Konfigurasi? get konfigurasiTamu => konfigurasi?.berbahasa(_bahasaPilihan ?? _bahasaTamu);
 
   bool videoAktif = true;
 
@@ -146,6 +152,14 @@ class Pengendali extends ChangeNotifier {
   void tutupPesan() {
     if (pesanTamu.isEmpty) return;
     pesanTamu.removeAt(0);
+    _tampil(layar);
+  }
+
+  /// Tombol ID/EN. Berlaku sampai tamu check-out atau resepsionis mengganti bahasanya.
+  void gantiBahasa() {
+    final k = konfigurasiTamu;
+    if (k == null) return;
+    _bahasaPilihan = k.teks.inggris ? 'id' : 'en';
     _tampil(layar);
   }
 
@@ -266,10 +280,11 @@ class Pengendali extends ChangeNotifier {
       // Sebelum terpasang cukup /status; sesudahnya /detak, yang juga membawa perintah
       var perintah = const <Perintah>[];
       Map<int, String>? diminta;
+      String? bahasa;
       final versiMinta = _versiMinta;
       StatusTv baru;
       if (status?.pasang == StatusPasang.terpasang) {
-        (status: baru, :perintah, permintaan: diminta) = await api.detak(
+        (status: baru, :perintah, permintaan: diminta, bahasaTamu: bahasa) = await api.detak(
           token,
           versiApp: versiApp,
           versiKonten: versiKonten,
@@ -278,7 +293,7 @@ class Pengendali extends ChangeNotifier {
         baru = await api.status(token, versiApp: versiApp);
         // Baru saja dipasang: kamar mungkin sudah terisi, ambil perintahnya sekarang
         if (!basi() && baru.pasang == StatusPasang.terpasang) {
-          (status: baru, :perintah, permintaan: diminta) = await api.detak(
+          (status: baru, :perintah, permintaan: diminta, bahasaTamu: bahasa) = await api.detak(
             token,
             versiApp: versiApp,
             versiKonten: versiKonten,
@@ -294,6 +309,10 @@ class Pengendali extends ChangeNotifier {
         case StatusPasang.terpasang:
           await simpanan.simpanStatus(baru);
           if (versiMinta == _versiMinta) permintaan = diminta;
+          if (bahasa != _bahasaTamu) {
+            _bahasaTamu = bahasa;
+            _bahasaPilihan = null;
+          }
           _terapkan(baru);
           final riwayat = await simpanan.bacaPerintah();
           final muatUlang = perintah.any((c) => c.jenis == 'muat_ulang' && !riwayat.containsKey(c.id));
@@ -432,6 +451,7 @@ class Pengendali extends ChangeNotifier {
         if (nama is! String || nama.trim().isEmpty) return const HasilPerintah(false, 'Nama tamu kosong.');
         if (!s.layananAktif || !layarAktif()) return null;
         sambutan = Sambutan(nama.trim(), c.isi['inap_id']);
+        _bahasaPilihan = null;
         _tampil(layar);
         return const HasilPerintah(true);
 
@@ -447,6 +467,7 @@ class Pengendali extends ChangeNotifier {
         if (sambutan?.inapId == c.isi['inap_id']) sambutan = null;
         // Pesan untuk tamu yang sudah check-out tidak boleh terbaca tamu berikutnya
         pesanTamu.clear();
+        _bahasaPilihan = null;
         sesi++;
         _tampil(layar);
         // Daftar kanal belum diketahui: belum bisa memastikan ada tidaknya aplikasi lain
@@ -482,6 +503,8 @@ class Pengendali extends ChangeNotifier {
     sambutan = null;
     pesanTamu.clear();
     permintaan = null;
+    _bahasaTamu = null;
+    _bahasaPilihan = null;
     await _lupakanKonten();
   }
 

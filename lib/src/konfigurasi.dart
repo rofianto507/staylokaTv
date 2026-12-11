@@ -36,10 +36,22 @@ class Kanal {
 }
 
 class Konten {
-  const Konten({required this.id, required this.judul, this.isi, this.gambar, this.tautan, this.mulai, this.selesai});
+  const Konten({
+    required this.id,
+    required this.judul,
+    this.isi,
+    this.gambar,
+    this.tautan,
+    this.mulai,
+    this.selesai,
+    this.judulInggris,
+    this.isiInggris,
+  });
   final int id;
   final String judul;
   final String? isi;
+  final String? judulInggris;
+  final String? isiInggris;
   final String? gambar;
 
   /// Alamat untuk kode QR di halaman detail.
@@ -51,13 +63,27 @@ class Konten {
 
   bool tayang(String hariIni) =>
       (mulai == null || mulai!.compareTo(hariIni) <= 0) && (selesai == null || selesai!.compareTo(hariIni) >= 0);
+
+  Konten get _versiInggris => Konten(
+    id: id,
+    judul: judulInggris ?? judul,
+    isi: isiInggris ?? isi,
+    gambar: gambar,
+    tautan: tautan,
+    mulai: mulai,
+    selesai: selesai,
+  );
 }
 
 class Kategori {
-  const Kategori({required this.id, required this.nama, required this.konten});
+  const Kategori({required this.id, required this.nama, required this.konten, this.namaInggris});
   final int id;
   final String nama;
+  final String? namaInggris;
   final List<Konten> konten;
+
+  Kategori get _versiInggris =>
+      Kategori(id: id, nama: namaInggris ?? nama, konten: [for (final c in konten) c._versiInggris]);
 }
 
 /// Layanan kamar yang bisa diminta tamu.
@@ -93,6 +119,8 @@ class Konfigurasi {
     required this.kanal,
     required this.kategori,
     required this.layanan,
+    this.salamInggris,
+    this.teksBerjalanInggris,
   });
 
   final String kodeProperti;
@@ -104,9 +132,11 @@ class Konfigurasi {
 
   /// Teks sambutan; `{nama_tamu}` diganti nama tamu.
   final String salamSambutan;
+  final String? salamInggris;
+  final String? teksBerjalanInggris;
   final String zonaWaktu;
 
-  /// Teks layar tamu menurut bahasa tampilan properti.
+  /// Teks layar tamu menurut bahasa tampilan.
   final Teks teks;
   final String? wifiNama;
   final String? wifiSandi;
@@ -133,6 +163,33 @@ class Konfigurasi {
     for (final k in kategori)
       for (final c in k.konten) ?c.gambar,
   };
+
+  /// Isi dalam bahasa [kode] (`id` / `en`); null = bahasa bawaan properti. Teks Inggris yang tidak diisi
+  /// admin memakai teks Indonesianya. Dipanggil pada konfigurasi asli, bukan pada hasilnya.
+  Konfigurasi berbahasa(String? kode) {
+    final tujuan = kode == null ? teks : Teks.dari(kode);
+    final en = tujuan.inggris;
+    return Konfigurasi._(
+      kodeProperti: kodeProperti,
+      namaProperti: namaProperti,
+      alamat: alamat,
+      teksBerjalan: en ? teksBerjalanInggris ?? teksBerjalan : teksBerjalan,
+      warnaUtama: warnaUtama,
+      warnaAksen: warnaAksen,
+      salamSambutan: en ? salamInggris ?? salamSambutan : salamSambutan,
+      zonaWaktu: zonaWaktu,
+      teks: tujuan,
+      wifiNama: wifiNama,
+      wifiSandi: wifiSandi,
+      logo: logo,
+      gambarLatar: gambarLatar,
+      slideLatar: slideLatar,
+      videoLatar: videoLatar,
+      kanal: kanal,
+      kategori: en ? [for (final k in kategori) k._versiInggris] : kategori,
+      layanan: layanan,
+    );
+  }
 
   /// Waktu setempat properti. Indonesia tidak mengenal waktu musim panas.
   DateTime waktuSetempat(DateTime sekarang) => sekarang.toUtc().add(
@@ -176,6 +233,8 @@ class Konfigurasi {
       warnaUtama: _teks(b['warna_utama']),
       warnaAksen: _teks(b['warna_aksen']),
       salamSambutan: _teks(b['salam_sambutan']) ?? salamBawaan,
+      salamInggris: _teks(b['salam_sambutan_en']),
+      teksBerjalanInggris: _teks(b['teks_berjalan_en']),
       zonaWaktu: _teks(b['zona_waktu']) ?? 'WIB',
       teks: Teks.dari(b['bahasa']),
       wifiNama: _teks(b['wifi_nama']),
@@ -200,6 +259,7 @@ class Konfigurasi {
           Kategori(
             id: k['id'] is int ? k['id'] as int : 0,
             nama: _teks(k['nama']) ?? '',
+            namaInggris: _teks(k['nama_en']),
             konten: [
               for (final c in konten)
                 if (c['kategori_id'] == k['id'])
@@ -207,6 +267,8 @@ class Konfigurasi {
                     id: c['id'] is int ? c['id'] as int : 0,
                     judul: _teks(c['judul']) ?? '',
                     isi: _teks(c['isi']),
+                    judulInggris: _teks(c['judul_en']),
+                    isiInggris: _teks(c['isi_en']),
                     gambar: _sha1(c['gambar']),
                     tautan: _teks(c['tautan']),
                     mulai: _teks(c['tayang_mulai']),

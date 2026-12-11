@@ -1,6 +1,6 @@
-/// Teks yang dibaca tamu, mengikuti "Bahasa Tampilan" di CMS. Layar untuk teknisi (setelan,
-/// kode pasang, PIN, galat sambungan) tetap berbahasa Indonesia. Isi yang diketik admin properti
-/// (kategori, konten, nama kanal, salam) ditampilkan apa adanya.
+/// Teks yang dibaca tamu. Bahasanya: pilihan tamu di TV, atau "Bahasa Tamu" saat check-in, atau
+/// "Bahasa Tampilan" di CMS. Layar untuk teknisi (setelan, kode pasang, PIN, galat sambungan) tetap
+/// berbahasa Indonesia. Isi yang diketik admin properti memakai versi Inggrisnya bila diisi.
 library;
 
 const salamBawaan = 'Selamat datang, {nama_tamu}';

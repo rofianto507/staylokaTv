@@ -90,6 +90,7 @@ class _AplikasiStaylokaState extends State<AplikasiStayloka> {
 
   Widget _layar() {
     final p = widget.pengendali;
+    final isi = p.konfigurasiTamu;
     return switch (p.layar) {
       Layar.memuat => const LayarMemuat(),
       Layar.pin => LayarPin(periksa: p.periksaPin, batal: p.tutupPin, terkunci: p.pinTerkunci),
@@ -104,7 +105,7 @@ class _AplikasiStaylokaState extends State<AplikasiStayloka> {
       Layar.kode => LayarKode(kode: p.kode ?? '', bukaSetelan: p.bukaSetelan),
       Layar.terpasang when p.sambutan != null => LayarSambutan(
         key: ValueKey(p.sambutan),
-        konfigurasi: p.konfigurasi ?? Konfigurasi.polos(p.status?.kodeProperti, p.status?.namaProperti),
+        konfigurasi: isi ?? Konfigurasi.polos(p.status?.kodeProperti, p.status?.namaProperti),
         gudang: p.gudang,
         nomorKamar: p.status?.nomorKamar ?? '',
         namaTamu: p.sambutan!.namaTamu,
@@ -114,7 +115,7 @@ class _AplikasiStaylokaState extends State<AplikasiStayloka> {
       ),
       Layar.terpasang when p.pesanTamu.isNotEmpty => LayarPesan(
         key: ValueKey(p.pesanTamu.first.id),
-        konfigurasi: p.konfigurasi ?? Konfigurasi.polos(p.status?.kodeProperti, p.status?.namaProperti),
+        konfigurasi: isi ?? Konfigurasi.polos(p.status?.kodeProperti, p.status?.namaProperti),
         gudang: p.gudang,
         nomorKamar: p.status?.nomorKamar ?? '',
         pesan: p.pesanTamu.first.teks,
@@ -122,11 +123,12 @@ class _AplikasiStaylokaState extends State<AplikasiStayloka> {
         video: p.videoAktif,
         jam: widget.jam,
       ),
-      Layar.terpasang when p.konfigurasi != null => LayarTamu(
+      Layar.terpasang when isi != null => LayarTamu(
         key: ValueKey(p.sesi),
         video: p.videoAktif,
         perangkat: widget.perangkat,
-        konfigurasi: p.konfigurasi!,
+        konfigurasi: isi,
+        gantiBahasa: p.gantiBahasa,
         gudang: p.gudang,
         nomorKamar: p.status?.nomorKamar ?? '',
         jam: widget.jam,
@@ -139,7 +141,7 @@ class _AplikasiStaylokaState extends State<AplikasiStayloka> {
       ),
       Layar.tidakTersedia => LayarTidakTersedia(
         namaProperti: p.status?.namaProperti,
-        teks: p.konfigurasi?.teks ?? Teks.indonesia,
+        teks: isi?.teks ?? Teks.indonesia,
       ),
       Layar.galat => LayarGalat(pesan: p.pesan ?? '', cobaLagi: p.putaran, bukaSetelan: p.bukaSetelan),
     };

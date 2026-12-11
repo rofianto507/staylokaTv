@@ -73,7 +73,7 @@ class ApiTv {
   }
 
   /// Sama dengan [status], ditambah perintah yang belum dilaporkan. Dipakai saat sudah terpasang.
-  Future<({StatusTv status, List<Perintah> perintah, Map<int, String>? permintaan})> detak(
+  Future<({StatusTv status, List<Perintah> perintah, Map<int, String>? permintaan, String? bahasaTamu})> detak(
     String token, {
     required String versiApp,
     required int versiKonten,
@@ -90,6 +90,7 @@ class ApiTv {
         status: StatusTv.dariJson(data),
         perintah: Perintah.daftarDari(data['perintah']),
         permintaan: permintaanDari(data['permintaan']),
+        bahasaTamu: const ['id', 'en'].contains(data['bahasa_tamu']) ? data['bahasa_tamu'] as String : null,
       );
     } on FormatException {
       throw GalatServer('Jawaban server tidak dikenal.');

@@ -83,6 +83,7 @@ class LayarTamu extends StatefulWidget {
     this.perangkat = const Perangkat(),
     this.permintaan,
     this.minta,
+    this.gantiBahasa,
   });
 
   final Konfigurasi konfigurasi;
@@ -95,6 +96,9 @@ class LayarTamu extends StatefulWidget {
   /// Status permintaan per id layanan; null = kamar belum check-in.
   final Map<int, String>? permintaan;
   final Future<bool> Function(int layananId)? minta;
+
+  /// Null = tanpa tombol ganti bahasa.
+  final VoidCallback? gantiBahasa;
 
   @override
   State<LayarTamu> createState() => _LayarTamuState();
@@ -224,6 +228,7 @@ class _LayarTamuState extends State<LayarTamu> {
                     _dariLayanan = false;
                     _halaman = _Halaman.daftar;
                   }),
+                  gantiBahasa: widget.gantiBahasa,
                   fokusLayanan: _dariLayanan,
                   bukaLayanan: !bisaMinta
                       ? null
@@ -718,6 +723,7 @@ class _Beranda extends StatelessWidget {
     required this.pesan,
     required this.fokusLayanan,
     required this.bukaLayanan,
+    required this.gantiBahasa,
   });
 
   final _Gaya gaya;
@@ -734,6 +740,7 @@ class _Beranda extends StatelessWidget {
 
   /// Null = tanpa tombol Layanan Kamar.
   final VoidCallback? bukaLayanan;
+  final VoidCallback? gantiBahasa;
 
   @override
   Widget build(BuildContext context) {
@@ -802,6 +809,7 @@ class _Beranda extends StatelessWidget {
           children: [
             if (bukaLayanan != null) ...[
               Sorot(
+                key: const ValueKey('tombol layanan'),
                 awal: kembaliKeLayanan || (k.kanal.isEmpty && kategori.isEmpty),
                 sudut: 40,
                 onTap: bukaLayanan,
@@ -823,6 +831,16 @@ class _Beranda extends StatelessWidget {
               ),
               const SizedBox(width: 24),
             ],
+            if (gantiBahasa != null) ...[
+              Sorot(
+                key: const ValueKey('tombol bahasa'),
+                awal: bukaLayanan == null && k.kanal.isEmpty && kategori.isEmpty,
+                sudut: 40,
+                onTap: gantiBahasa,
+                child: _TombolBahasa(inggris: k.teks.inggris),
+              ),
+              const SizedBox(width: 24),
+            ],
             Expanded(
               child: Align(alignment: Alignment.centerLeft, child: _Wifi(gaya)),
             ),
@@ -838,6 +856,36 @@ class _Beranda extends StatelessWidget {
           ],
         ),
       ],
+    );
+  }
+}
+
+/// Bahasa yang sedang dipakai ditonjolkan; OK menggantinya.
+class _TombolBahasa extends StatelessWidget {
+  const _TombolBahasa({required this.inggris});
+
+  final bool inggris;
+
+  @override
+  Widget build(BuildContext context) {
+    TextSpan pilihan(String kode, bool aktif) => TextSpan(
+      text: kode,
+      style: TextStyle(color: aktif ? _penanda : Warna.redup, fontWeight: aktif ? FontWeight.w800 : FontWeight.w400),
+    );
+    return Container(
+      color: const Color(0xA6000000),
+      padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 12),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.language, size: 30, color: Colors.white),
+          const SizedBox(width: 12),
+          Text.rich(
+            TextSpan(children: [pilihan('ID', !inggris), pilihan('  |  ', false), pilihan('EN', inggris)]),
+            style: const TextStyle(fontSize: 26),
+          ),
+        ],
+      ),
     );
   }
 }
