@@ -1,3 +1,5 @@
+![Stayloka TV: aplikasi Android TV untuk TV kamar](docs/banner.png)
+
 # Stayloka TV
 
 Aplikasi Android TV untuk TV kamar hotel, villa, dan penginapan. TV menyambut tamu atas nama properti,
