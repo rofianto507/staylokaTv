@@ -28,6 +28,24 @@ menampilkan kanal dan informasi, menerima pesan dari resepsionis, dan mengirim p
 | Tanpa jaringan | Konfigurasi terakhir dan gambarnya disimpan, jadi TV tetap tampil bila internet putus. |
 | Buka otomatis | Aplikasi terbuka sendiri saat TV menyala (butuh izin sekali per TV). |
 
+## Tampilan
+
+Contoh tampilan di TV 1920×1080 (nama properti dan isi teks hanyalah contoh rekaan).
+
+| Beranda | Sambutan tamu |
+|---|---|
+| ![Beranda: kanal TV dan informasi hotel](docs/screenshots/beranda.jpg) | ![Sambutan dengan nama tamu](docs/screenshots/sambutan.jpg) |
+
+| Layanan kamar | Pesan resepsionis |
+|---|---|
+| ![Layanan kamar dari remote](docs/screenshots/layanan-kamar.jpg) | ![Pesan dari resepsionis](docs/screenshots/pesan.jpg) |
+
+| Detail dengan kode QR |
+|---|
+| ![Detail informasi dengan kode QR](docs/screenshots/detail-qr.jpg) |
+
+Foto di dalam tangkapan layar berasal dari Wikimedia Commons (CC0 atau domain publik).
+
 ## Riwayat tahap
 
 1. Setelan server, pendaftaran, kode pemasangan, pantau status, layar layanan tidak tersedia.
